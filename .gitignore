@@ -1,0 +1,34 @@
+# Virtual Environment
+.venv/
+venv/
+env/
+ENV/
+
+# Python cache and build outputs
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# IDE / Editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Environment variables & secrets
+.env
+*.env
+
+# Output & Generated files
+projects/
+Example/
+*.mp4
+*.wav
+*.avi
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Microsoft/
