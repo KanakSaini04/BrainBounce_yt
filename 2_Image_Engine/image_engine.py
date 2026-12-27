@@ -14,13 +14,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 LogFn = Callable[[str], None]
 
-# Sleek dark editorial palette for US/UK Tech, AI & Finance
 BG_DARK = (11, 16, 28)
 PANEL_DARK = (20, 29, 48)
 CYAN = (56, 189, 248)
 AMBER = (245, 158, 11)
 TEXT_MAIN = (241, 245, 249)
-TEXT_MUTED = (148, 163, 184)
 
 
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -46,7 +44,6 @@ def _parse_res(resolution: str) -> tuple[int, int]:
 
 
 def render_stat_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int]) -> Path:
-    """Create a crisp dark-mode finance/tech metric card."""
     w, h = size
     img = Image.new("RGB", (w, h), BG_DARK)
     draw = ImageDraw.Draw(img)
@@ -91,7 +88,6 @@ def render_stat_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int
 
 
 def render_chart_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int]) -> Path:
-    """Create a sleek dark-mode matplotlib bar/trend chart for Tech & Finance."""
     w, h = size
     dpi = 100
     fig, ax = plt.subplots(figsize=(w / dpi, h / dpi), dpi=dpi)
@@ -135,12 +131,10 @@ def render_chart_card(scene: dict[str, Any], out_path: Path, size: tuple[int, in
 
 
 def render_editorial_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int]) -> Path:
-    """Guaranteed local styled headline slide (dark-mode Tech/AI/Finance theme)."""
     w, h = size
     img = Image.new("RGB", (w, h), BG_DARK)
     draw = ImageDraw.Draw(img)
 
-    # Subtle background grid
     step = max(56, w // 18)
     for x in range(0, w, step):
         draw.line([(x, 0), (x, h)], fill=(18, 26, 42), width=1)
@@ -168,23 +162,12 @@ def render_editorial_card(scene: dict[str, Any], out_path: Path, size: tuple[int
         draw.text((int(w * 0.14), ty), line, font=f_title, fill=TEXT_MAIN)
         ty += int(h * 0.095)
 
-    # Bottom accent line
-    draw.rectangle(
-        [int(w * 0.14), int(h * 0.71), int(w * 0.32), int(h * 0.718)],
-        fill=CYAN,
-    )
-
+    draw.rectangle([int(w * 0.14), int(h * 0.71), int(w * 0.32), int(h * 0.718)], fill=CYAN)
     img.save(out_path, "PNG")
     return out_path
 
 
-def _try_custom_image_api(
-    prompt: str, url_template: str, out_path: Path, size: tuple[int, int]
-) -> bool:
-    """
-    Optional configurable image endpoint set in config.json ("image_api_url").
-    Supported placeholders: {prompt}, {width}, {height}.
-    """
+def _try_custom_image_api(prompt: str, url_template: str, out_path: Path, size: tuple[int, int]) -> bool:
     if not url_template:
         return False
     w, h = size
@@ -203,7 +186,6 @@ def _try_custom_image_api(
 
 
 def _try_local_sd(prompt: str, cmd_template: str, out_path: Path) -> bool:
-    """Optional local SD CLI command configured in config.json ("local_sd_command")."""
     if not cmd_template:
         return False
     try:
@@ -216,16 +198,11 @@ def _try_local_sd(prompt: str, cmd_template: str, out_path: Path) -> bool:
 
 def generate_visuals(
     timed_scenes: list[dict[str, Any]],
-    project_dir: Path,
+    output_dir: Path,
     cfg: dict[str, Any],
     log: LogFn | None = None,
     cancel_check: Callable[[], bool] | None = None,
 ) -> list[dict[str, Any]]:
-    """
-    Hybrid visual generator:
-    - stat_card / chart -> instant local dark-mode graphic (Pillow / matplotlib)
-    - image -> optional custom image_api_url -> optional local_sd_command -> local editorial card
-    """
     def _log(msg: str) -> None:
         if log:
             log(msg)
@@ -235,7 +212,7 @@ def generate_visuals(
     image_api_url = str(cfg.get("image_api_url", "")).strip()
     local_sd_cmd = str(cfg.get("local_sd_command", "")).strip()
 
-    vis_dir = project_dir / "visuals"
+    vis_dir = output_dir / "visuals"
     vis_dir.mkdir(parents=True, exist_ok=True)
 
     result: list[dict[str, Any]] = []
@@ -248,21 +225,21 @@ def generate_visuals(
         prompt = scene.get("visual_prompt") or scene.get("headline") or ""
 
         if vtype == "stat_card":
-            _log(f"Visual {sid}/{len(timed_scenes)}: dark-mode stat card")
+            _log(f"Image Engine {sid}/{len(timed_scenes)}: dark-mode stat card")
             render_stat_card(scene, out_path, size)
         elif vtype == "chart":
-            _log(f"Visual {sid}/{len(timed_scenes)}: dark-mode chart")
+            _log(f"Image Engine {sid}/{len(timed_scenes)}: dark-mode chart")
             render_chart_card(scene, out_path, size)
         else:
             ok = False
             if mode in ("hybrid", "api") and image_api_url:
-                _log(f"Visual {sid}/{len(timed_scenes)}: fetching API image...")
+                _log(f"Image Engine {sid}/{len(timed_scenes)}: fetching API image...")
                 ok = _try_custom_image_api(prompt, image_api_url, out_path, size)
             if not ok and mode in ("hybrid", "local") and local_sd_cmd:
-                _log(f"Visual {sid}/{len(timed_scenes)}: running local SD command...")
+                _log(f"Image Engine {sid}/{len(timed_scenes)}: running local SD...")
                 ok = _try_local_sd(prompt, local_sd_cmd, out_path)
             if not ok:
-                _log(f"Visual {sid}/{len(timed_scenes)}: dark-mode editorial slide")
+                _log(f"Image Engine {sid}/{len(timed_scenes)}: editorial slide")
                 render_editorial_card(scene, out_path, size)
 
         enriched = dict(scene)

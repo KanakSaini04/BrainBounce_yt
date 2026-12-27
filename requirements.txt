@@ -1,5 +1,8 @@
 customtkinter>=5.2.2
 edge-tts>=6.1.12
+kokoro-onnx>=0.7.0
+onnxruntime>=1.20.0
+soundfile>=0.12.1
 Pillow>=10.4.0
 matplotlib>=3.9.0
 requests>=2.32.0

@@ -1,19 +1,34 @@
-# AiVideo Studio
+# AiVideo Studio v1.0
 
-Automated local YouTube video builder for **Tech, AI, and Finance (US / UK audience)**.
+Organization-grade automated YouTube production system for **Tech, AI, and Finance (US / UK audience)**.
+
+## Folder Structure
+```text
+AiVideo/
+├── 1_Voice_Engine/    # Edge-TTS (locked US Andrew) + Kokoro-82M FP16 offline + SRT captions
+├── 2_Image_Engine/    # Dark-mode charts, stat cards, editorial slides + optional API/SD hooks
+├── 3_Video_Engine/    # FFmpeg renderer (Ken Burns zoom, captions, auto ambient BGM mixing)
+├── app/
+│   ├── app.py         # 5-tab Windows desktop monitoring & production console
+│   ├── core/          # config, logger, compliance, storage (FIFO), script_gen, packaging, pipeline
+│   └── logs/          # Persistent run logs & runs.json ledger
+├── finaloutput/       # Active videos (MAX 3, FIFO — oldest auto-moves to warehouse/<category>/)
+├── warehouse/         # Archived videos by category (AI/, Tech/, Finance/, Uncategorized/)
+├── library/           # Reusable assets (music/, fonts/, scripts/)
+├── docs/              # Rules & compliance, licenses, architecture, operations guide, launch plan
+└── config.json, LICENSE, README.md, requirements.txt, run_app.bat, setup.bat
+```
 
 ## Quick Start
-1. Double-click **`run_app.bat`** to open the desktop app.
-2. Enter 1 or more topics (1 per line for daily batch runs).
-3. Pick your **US / UK voice**, **resolution** (`720p` or `1080p`), and **length** (`1–12 min`).
-4. Click **Generate Video(s)**.
-5. Output saves inside `projects/<date_topic>/`:
-   - `final_video.mp4` (ready to upload)
-   - `metadata.txt` (3 titles, SEO description, chapters, tags)
-   - `thumbnail_prompt.txt`
-   - `captions.srt` & `narration.wav`
+1. Double-click **`run_app.bat`** to open the desktop **Monitoring & Production Console**.
+2. Check **Monitor** tab (FFmpeg, US Andrew voice, Kokoro offline, GPU, Music, FIFO all green).
+3. Go to **Generate** → pick topic or load `library/scripts/video_01_script.txt` → click **Generate Video(s)**.
+4. Review outputs inside **FinalOutput & Warehouse** tab (`final_video.mp4`, `metadata.txt`, `compliance_report.json`).
 
-## Optional Upgrades (in Settings tab)
-- **Background music:** Drop any royalty-free `.mp3` / `.wav` into `assets/music/`.
-- **AI script writer:** Paste a free Gemini API key or run local Ollama.
-- **Extra visuals:** Add a custom `image_api_url` or `local_sd_command` (runs alongside built-in dark-mode charts, stat cards, and editorial slides).
+## Documentation
+- [Rules & Compliance](docs/RULES_AND_COMPLIANCE.md)
+- [Licenses & Attributions](docs/LICENSES_AND_ATTRIBUTIONS.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Operations Guide](docs/OPERATIONS_GUIDE.md)
+- [Jan 1 Launch Plan](docs/LAUNCH_JAN1.md)
+- [LICENSE](LICENSE) (MIT)

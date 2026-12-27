@@ -36,20 +36,12 @@ def _split_caption_phrases(text: str, max_words: int = 9) -> list[str]:
     if not clean:
         return []
     words = clean.split()
-    phrases: list[str] = []
-    for i in range(0, len(words), max_words):
-        phrases.append(" ".join(words[i : i + max_words]))
-    return phrases
+    return [" ".join(words[i : i + max_words]) for i in range(0, len(words), max_words)]
 
 
 def build_captions_srt(timed_scenes: list[dict[str, Any]], out_srt: Path) -> Path:
-    """
-    Build clean YouTube-style captions.srt aligned to each scene's exact duration.
-    Uses Edge-TTS word/sentence boundaries when available, falling back to proportional chunks.
-    """
     entries: list[str] = []
     idx = 1
-
     for scene in timed_scenes:
         s_start = float(scene["start"])
         s_dur = max(0.2, float(scene["duration"]))
@@ -57,16 +49,13 @@ def build_captions_srt(timed_scenes: list[dict[str, Any]], out_srt: Path) -> Pat
         word_cues = [c for c in cues if c.get("type") == "WordBoundary" and c.get("text")]
 
         if word_cues:
-            # Group words into crisp 6-8 word caption lines
             group: list[dict[str, Any]] = []
             for wc in word_cues:
                 group.append(wc)
                 txt = " ".join(x["text"] for x in group)
                 if len(group) >= 7 or len(txt) >= 44 or wc["text"].endswith((".", "?", "!")):
                     t0 = s_start + float(group[0]["start"])
-                    t1 = s_start + float(group[-1]["end"])
-                    if t1 <= t0:
-                        t1 = t0 + 0.4
+                    t1 = max(t0 + 0.4, s_start + float(group[-1]["end"]))
                     entries.append(f"{idx}\n{_fmt_srt_time(t0)} --> {_fmt_srt_time(t1)}\n{_wrap_caption(txt)}\n")
                     idx += 1
                     group = []

@@ -8,18 +8,16 @@ def _fmt_chapter(seconds: float) -> str:
     secs = max(0, int(seconds))
     m, s = divmod(secs, 60)
     h, m = divmod(m, 60)
-    if h:
-        return f"{h:d}:{m:02d}:{s:02d}"
-    return f"{m:02d}:{s:02d}"
+    return f"{h:d}:{m:02d}:{s:02d}" if h else f"{m:02d}:{s:02d}"
 
 
 def write_packaging(
     script_data: dict[str, Any],
     timed_scenes: list[dict[str, Any]],
-    project_dir: Path,
+    output_dir: Path,
 ) -> tuple[Path, Path]:
-    """Write YouTube metadata.txt (titles, description, chapters, tags) and thumbnail_prompt.txt."""
     title = script_data.get("title", script_data.get("topic", "Untitled"))
+    category = script_data.get("category", "AI")
     alt_titles = script_data.get("alt_titles") or []
     description = script_data.get("description", "")
     tags = script_data.get("tags") or []
@@ -32,13 +30,11 @@ def write_packaging(
         chapters.append(f"{_fmt_chapter(float(sc['start']))} {label}")
 
     lines = [
+        f"Category: {category}",
+        "",
         "=== TITLE OPTIONS ===",
         f"1. {title}",
-    ]
-    for idx, t in enumerate(alt_titles, start=2):
-        lines.append(f"{idx}. {t}")
-
-    lines += [
+        *[f"{i}. {t}" for i, t in enumerate(alt_titles, start=2)],
         "",
         "=== DESCRIPTION ===",
         description,
@@ -55,10 +51,8 @@ def write_packaging(
         thumb_prompt,
         "",
     ]
-
-    meta_path = project_dir / "metadata.txt"
+    meta_path = output_dir / "metadata.txt"
     meta_path.write_text("\n".join(lines), encoding="utf-8")
-
-    thumb_path = project_dir / "thumbnail_prompt.txt"
+    thumb_path = output_dir / "thumbnail_prompt.txt"
     thumb_path.write_text(thumb_prompt + "\n", encoding="utf-8")
     return meta_path, thumb_path

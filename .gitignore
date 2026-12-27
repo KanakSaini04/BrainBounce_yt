@@ -1,34 +1,32 @@
-# Virtual Environment
+# Python & virtual environment
 .venv/
-venv/
-env/
-ENV/
-
-# Python cache and build outputs
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-.pytest_cache/
 
-# IDE / Editor files
-.idea/
-.vscode/
-*.swp
-*.swo
+# Large AI Model Weights & Binaries (>100MB)
+*.onnx
+*.bin
+*.pth
+*.pt
+*.safetensors
+*.h5
+models/
+1_Voice_Engine/models/
 
-# Environment variables & secrets
-.env
-*.env
-
-# Output & Generated files
+# Generated media & runtime logs
 projects/
-Example/
-*.mp4
-*.wav
-*.avi
+finaloutput/
+app/logs/
+logs/
 
-# OS metadata
-.DS_Store
-Thumbs.db
+# Secrets & local overrides
+.env
+config.local.json
+
+# OS & IDE files
+.idea/
 Microsoft/
+Thumbs.db
+Desktop.ini
+.DS_Store

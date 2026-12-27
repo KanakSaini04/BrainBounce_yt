@@ -7,6 +7,7 @@
   "fps": 30,
   "voice_engine": "edge-tts",
   "voice_name": "en-US-AndrewNeural",
+  "voice_locked": true,
   "voice_rate": "+0%",
   "visual_mode": "hybrid",
   "style_prefix": "Sleek editorial cinematic digital illustration, dark moody studio lighting, clean minimalist tech and finance aesthetic, high contrast, subtle cyan and amber accents, no text, no watermark",
@@ -18,6 +19,7 @@
   "gemini_model": "gemini-2.5-flash",
   "ollama_url": "http://localhost:11434",
   "ollama_model": "llama3.2",
+  "image_api_url": "",
   "pexels_api_key": "",
   "local_sd_command": ""
 }
