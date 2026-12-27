@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import os
 import subprocess
@@ -12,6 +12,7 @@ import customtkinter as ctk
 from app.core.config import (
     DOCS_DIR,
     FINAL_OUTPUT_DIR,
+    KOKORO_VOICES,
     LIBRARY_DIR,
     LOGS_DIR,
     MAX_FINAL_VIDEOS,
@@ -20,6 +21,7 @@ from app.core.config import (
     ROOT_DIR,
     SCRIPTS_DIR,
     US_UK_VOICES,
+    VOICE_ENGINE_OPTIONS,
     WAREHOUSE_CATEGORIES,
     WAREHOUSE_DIR,
     get_system_health,
@@ -42,7 +44,7 @@ class AiVideoApp(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         self.cfg = load_config()
-        self.title("AiVideo Studio â€” Organization Production Console")
+        self.title("AiVideo Studio — Organization Production Console")
         self.geometry("1120x750")
         self.minsize(940, 620)
 
@@ -65,7 +67,7 @@ class AiVideoApp(ctk.CTk):
         ).pack(side="left", padx=20, pady=12)
         ctk.CTkLabel(
             header,
-            text="1_Voice_Engine  â€¢  2_Image_Engine  â€¢  3_Video_Engine  â€¢  FIFO (3 Max) â†’ Warehouse",
+            text="1_Voice_Engine  •  2_Image_Engine  •  3_Video_Engine  •  FIFO (3 Max) → Warehouse",
             font=ctk.CTkFont(size=12),
             text_color="#94A3B8",
         ).pack(side="left", padx=6)
@@ -111,7 +113,7 @@ class AiVideoApp(ctk.CTk):
             card.grid(row=r, column=c, sticky="ew", padx=8, pady=6)
             self.health_frame.grid_columnconfigure(0, weight=1)
             self.health_frame.grid_columnconfigure(1, weight=1)
-            ctk.CTkLabel(card, text="â—", text_color="#22C55E" if ok else "#F59E0B", font=ctk.CTkFont(size=14)).pack(side="left", padx=(12, 6), pady=8)
+            ctk.CTkLabel(card, text="●", text_color="#22C55E" if ok else "#F59E0B", font=ctk.CTkFont(size=14)).pack(side="left", padx=(12, 6), pady=8)
             ctk.CTkLabel(card, text=label, font=ctk.CTkFont(weight="bold")).pack(side="left", padx=(0, 8))
             ctk.CTkLabel(card, text=status, text_color="#CBD5E1", font=ctk.CTkFont(size=12)).pack(side="right", padx=12)
 
@@ -148,27 +150,41 @@ class AiVideoApp(ctk.CTk):
         opts = ctk.CTkFrame(t, fg_color="transparent")
         opts.pack(fill="x", padx=12, pady=12)
 
-        voice_labels = [v[0] for v in US_UK_VOICES]
-        self._voice_map = dict(US_UK_VOICES)
-        cur_v = next((lbl for lbl, code in US_UK_VOICES if code == self.cfg.get("voice_name")), voice_labels[0])
-        ctk.CTkLabel(opts, text="Voice:").grid(row=0, column=0, sticky="w", padx=(0, 6))
-        self.voice_var = ctk.StringVar(value=cur_v)
-        ctk.CTkOptionMenu(opts, variable=self.voice_var, values=voice_labels, width=215).grid(row=0, column=1, padx=(0, 12))
+        eng_labels = [e[0] for e in VOICE_ENGINE_OPTIONS]
+        self._engine_map = dict(VOICE_ENGINE_OPTIONS)
+        cur_eng_code = str(self.cfg.get("voice_engine", "edge-tts")).lower()
+        cur_eng = next((lbl for lbl, code in VOICE_ENGINE_OPTIONS if code == cur_eng_code), eng_labels[0])
+        ctk.CTkLabel(opts, text="Engine:").grid(row=0, column=0, sticky="w", padx=(0, 6), pady=(0, 6))
+        self.engine_var = ctk.StringVar(value=cur_eng)
+        ctk.CTkOptionMenu(
+            opts,
+            variable=self.engine_var,
+            values=eng_labels,
+            width=215,
+            command=self._on_engine_change,
+        ).grid(row=0, column=1, sticky="w", padx=(0, 14), pady=(0, 6))
+
+        ctk.CTkLabel(opts, text="Voice:").grid(row=0, column=2, sticky="w", padx=(0, 6), pady=(0, 6))
+        self._voice_map: dict[str, str] = {}
+        self.voice_var = ctk.StringVar(value="")
+        self.voice_menu = ctk.CTkOptionMenu(opts, variable=self.voice_var, values=[""], width=230)
+        self.voice_menu.grid(row=0, column=3, columnspan=3, sticky="w", pady=(0, 6))
+        self._populate_voices_for_engine(cur_eng_code, self.cfg.get("voice_name"))
 
         res_labels = [r[0] for r in RESOLUTIONS]
         self._res_map = dict(RESOLUTIONS)
         cur_r = next((lbl for lbl, code in RESOLUTIONS if code == self.cfg.get("resolution")), res_labels[0])
-        ctk.CTkLabel(opts, text="Res:").grid(row=0, column=2, sticky="w", padx=(0, 6))
+        ctk.CTkLabel(opts, text="Res:").grid(row=1, column=0, sticky="w", padx=(0, 6))
         self.res_var = ctk.StringVar(value=cur_r)
-        ctk.CTkOptionMenu(opts, variable=self.res_var, values=res_labels, width=165).grid(row=0, column=3, padx=(0, 12))
+        ctk.CTkOptionMenu(opts, variable=self.res_var, values=res_labels, width=215).grid(row=1, column=1, sticky="w", padx=(0, 14))
 
-        ctk.CTkLabel(opts, text="Category:").grid(row=0, column=4, sticky="w", padx=(0, 6))
+        ctk.CTkLabel(opts, text="Category:").grid(row=1, column=2, sticky="w", padx=(0, 6))
         self.cat_var = ctk.StringVar(value="Auto")
-        ctk.CTkOptionMenu(opts, variable=self.cat_var, values=["Auto", *WAREHOUSE_CATEGORIES], width=115).grid(row=0, column=5, padx=(0, 12))
+        ctk.CTkOptionMenu(opts, variable=self.cat_var, values=["Auto", *WAREHOUSE_CATEGORIES], width=130).grid(row=1, column=3, sticky="w", padx=(0, 14))
 
-        ctk.CTkLabel(opts, text="Min:").grid(row=0, column=6, sticky="w", padx=(0, 6))
+        ctk.CTkLabel(opts, text="Min:").grid(row=1, column=4, sticky="w", padx=(0, 6))
         self.len_var = ctk.StringVar(value=str(self.cfg.get("target_minutes", 10)))
-        ctk.CTkOptionMenu(opts, variable=self.len_var, values=["1", "2", "5", "8", "10", "12"], width=70).grid(row=0, column=7)
+        ctk.CTkOptionMenu(opts, variable=self.len_var, values=["1", "2", "5", "8", "10", "12"], width=80).grid(row=1, column=5, sticky="w")
 
         btn_row = ctk.CTkFrame(t, fg_color="transparent")
         btn_row.pack(fill="x", padx=12, pady=(0, 10))
@@ -295,6 +311,7 @@ class AiVideoApp(ctk.CTk):
         self._cfg_entries: dict[str, ctk.CTkEntry] = {}
         fields = [
             ("niche", "Channel Niche"),
+            ("voice_engine", "Voice Engine (edge-tts / kokoro)"),
             ("max_final_videos", "FinalOutput FIFO Limit (default: 3)"),
             ("visual_mode", "Visual Mode (hybrid / api / local)"),
             ("gemini_api_key", "Gemini API Key (optional)"),
@@ -312,6 +329,18 @@ class AiVideoApp(ctk.CTk):
             entry.pack(fill="x", padx=8)
             self._cfg_entries[key] = entry
         ctk.CTkButton(scroll, text="Save Settings", command=self._save_settings, height=38).pack(anchor="w", padx=8, pady=16)
+
+    def _populate_voices_for_engine(self, engine_code: str, preferred_voice: str | None = None) -> None:
+        voices = KOKORO_VOICES if engine_code == "kokoro" else US_UK_VOICES
+        self._voice_map = dict(voices)
+        labels = [v[0] for v in voices]
+        cur_v = next((lbl for lbl, code in voices if code == preferred_voice), labels[0])
+        self.voice_menu.configure(values=labels)
+        self.voice_var.set(cur_v)
+
+    def _on_engine_change(self, selected_label: str) -> None:
+        eng_code = self._engine_map.get(selected_label, "edge-tts")
+        self._populate_voices_for_engine(eng_code, self.cfg.get("voice_name"))
 
     def _load_script_file(self) -> None:
         fp = filedialog.askopenfilename(initialdir=str(SCRIPTS_DIR), title="Select Script", filetypes=[("Text", "*.txt"), ("All", "*.*")])
@@ -334,6 +363,7 @@ class AiVideoApp(ctk.CTk):
         cat_sel = self.cat_var.get()
         cat = None if cat_sel == "Auto" else cat_sel
 
+        self.cfg["voice_engine"] = self._engine_map[self.engine_var.get()]
         self.cfg["voice_name"] = self._voice_map[self.voice_var.get()]
         self.cfg["resolution"] = self._res_map[self.res_var.get()]
         self.cfg["target_minutes"] = int(self.len_var.get())
@@ -397,9 +427,15 @@ class AiVideoApp(ctk.CTk):
                     self.cfg[k] = max(1, int(val))
                 except ValueError:
                     pass
+            elif k == "voice_engine":
+                self.cfg[k] = "kokoro" if val.lower() == "kokoro" else "edge-tts"
             else:
                 self.cfg[k] = val
         save_config(self.cfg)
+        cur_eng = self.cfg.get("voice_engine", "edge-tts")
+        eng_lbl = next((lbl for lbl, code in VOICE_ENGINE_OPTIONS if code == cur_eng), VOICE_ENGINE_OPTIONS[0][0])
+        self.engine_var.set(eng_lbl)
+        self._populate_voices_for_engine(cur_eng, self.cfg.get("voice_name"))
         self._refresh_monitor()
         self._refresh_storage()
         messagebox.showinfo("Saved", "Settings saved.")
