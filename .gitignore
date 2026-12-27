@@ -17,6 +17,9 @@ models/
 # Generated media & runtime logs
 projects/
 finaloutput/
+final_output/
+final-output/
+warehouse/
 app/logs/
 logs/
 
