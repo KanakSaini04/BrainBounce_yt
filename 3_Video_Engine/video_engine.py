@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import shutil
 import subprocess
@@ -41,7 +41,7 @@ def _render_scene_clip(
     w, h = size
     sw, sh = min(w * 2, 2560), min(h * 2, 1440)
     frames = max(2, int(round(duration * fps)))
-    z_expr = f"min(1.0+0.08*on/{frames},1.08)" if zoom_in else f"max(1.08-0.08*on/{frames},1.0)"
+    z_expr = f"min(1.0+0.05*on/{frames},1.05)" if zoom_in else f"max(1.05-0.05*on/{frames},1.0)"
     vf = (
         f"scale={sw}:{sh}:force_original_aspect_ratio=increase,"
         f"crop={sw}:{sh},"
@@ -74,7 +74,7 @@ def render_final_video(
     size = _parse_res(cfg.get("resolution", "1280x720"))
     fps = int(cfg.get("fps", 30))
     caption_enabled = bool(cfg.get("caption_enabled", True))
-    font_size = int(cfg.get("caption_font_size", 22))
+    font_size = min(int(cfg.get("caption_font_size", 19)), 20)
     bgm_vol = float(cfg.get("bgm_volume", 0.08))
 
     clips_dir = output_dir / "_video_parts"
@@ -108,12 +108,13 @@ def render_final_video(
     srt_filter_path = tmp_srt.as_posix().replace(":", r"\:")
 
     try:
-        vf_parts: list[str] = ["fade=t=in:st=0:d=0.35"]
+        vf_parts: list[str] = ["fade=t=in:st=0:d=0.4"]
         if caption_enabled and captions_srt.exists() and captions_srt.stat().st_size > 0:
+            # Clean bottom-safe captions seated below the card safe zone (cards end at 72% height)
             style = (
                 f"FontName=Segoe UI,FontSize={font_size},Bold=1,"
                 "PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
-                "BackColour=&H88000000,BorderStyle=3,Outline=2,Shadow=0,MarginV=28,Alignment=2"
+                "BackColour=&H99090D18,BorderStyle=3,Outline=3,Shadow=0,MarginV=24,MarginL=80,MarginR=80,Alignment=2"
             )
             vf_parts.append(f"subtitles='{srt_filter_path}':force_style='{style}'")
         vf_str = ",".join(vf_parts)

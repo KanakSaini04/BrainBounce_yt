@@ -14,11 +14,14 @@ from PIL import Image, ImageDraw, ImageFont
 
 LogFn = Callable[[str], None]
 
-BG_DARK = (11, 16, 28)
-PANEL_DARK = (20, 29, 48)
+BG_DARK = (9, 13, 24)
+PANEL_DARK = (17, 25, 42)
+BORDER_SUBTLE = (42, 56, 82)
+GRID_LINE = (16, 24, 40)
 CYAN = (56, 189, 248)
 AMBER = (245, 158, 11)
 TEXT_MAIN = (241, 245, 249)
+TEXT_MUTED = (148, 163, 184)
 
 
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -43,45 +46,63 @@ def _parse_res(resolution: str) -> tuple[int, int]:
         return 1280, 720
 
 
+def _draw_canvas_bg(img: Image.Image, draw: ImageDraw.ImageDraw, size: tuple[int, int], sid: int, total: int) -> None:
+    w, h = size
+    step = max(48, w // 22)
+    for x in range(0, w, step):
+        draw.line([(x, 0), (x, h)], fill=GRID_LINE, width=1)
+    for y in range(0, h, step):
+        draw.line([(0, y), (w, y)], fill=GRID_LINE, width=1)
+    # Subtle top progress bar across the video
+    draw.rectangle([0, 0, w, 5], fill=(22, 32, 50))
+    frac = max(0.02, min(1.0, sid / max(1, total)))
+    draw.rectangle([0, 0, int(w * frac), 5], fill=CYAN)
+
+
 def render_stat_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int]) -> Path:
     w, h = size
+    sid = int(scene.get("id", 1))
+    total = int(scene.get("total_scenes", max(sid, 1)))
     img = Image.new("RGB", (w, h), BG_DARK)
     draw = ImageDraw.Draw(img)
+    _draw_canvas_bg(img, draw, size, sid, total)
 
-    step = max(48, w // 20)
-    for x in range(0, w, step):
-        draw.line([(x, 0), (x, h)], fill=(19, 28, 45), width=1)
-    for y in range(0, h, step):
-        draw.line([(0, y), (w, y)], fill=(19, 28, 45), width=1)
-
-    pad_x, pad_y = int(w * 0.12), int(h * 0.16)
+    # Keep card strictly above the bottom caption safe zone (bottom <= 0.72 * h)
+    pad_x, pad_top, pad_bot = int(w * 0.11), int(h * 0.11), int(h * 0.28)
     draw.rounded_rectangle(
-        [pad_x, pad_y, w - pad_x, h - pad_y],
-        radius=28,
+        [pad_x, pad_top, w - pad_x, h - pad_bot],
+        radius=26,
         fill=PANEL_DARK,
-        outline=(51, 65, 85),
+        outline=BORDER_SUBTLE,
         width=2,
     )
-    draw.rectangle([pad_x + 48, pad_y, pad_x + 210, pad_y + 6], fill=CYAN)
+    draw.rectangle([pad_x + 48, pad_top, pad_x + 220, pad_top + 6], fill=CYAN)
 
-    f_label = _load_font(int(h * 0.036), bold=True)
-    draw.text((pad_x + 48, pad_y + int(h * 0.07)), "KEY METRIC", font=f_label, fill=AMBER)
+    f_label = _load_font(int(h * 0.032), bold=True)
+    draw.text((pad_x + 48, pad_top + int(h * 0.055)), "KEY DATA POINT", font=f_label, fill=AMBER)
 
-    metric = str(scene.get("metric", "40%+"))
-    f_metric = _load_font(int(h * 0.19), bold=True)
+    metric = str(scene.get("metric", "")).strip()
+    if not metric:
+        return render_editorial_card(scene, out_path, size)
+
+    # Auto-scale hero metric so long values never overflow
+    metric_size = int(h * 0.19) if len(metric) <= 6 else int(h * 0.14)
+    f_metric = _load_font(metric_size, bold=True)
     bbox = draw.textbbox((0, 0), metric, font=f_metric)
     mw = bbox[2] - bbox[0]
-    draw.text(((w - mw) // 2, int(h * 0.34)), metric, font=f_metric, fill=CYAN)
+    mh = bbox[3] - bbox[1]
+    card_center_y = pad_top + int((h - pad_bot - pad_top) * 0.44)
+    draw.text(((w - mw) // 2, card_center_y - mh // 2 - int(h * 0.02)), metric, font=f_metric, fill=CYAN)
 
     sub = str(scene.get("subtext") or scene.get("headline") or "")
-    f_sub = _load_font(int(h * 0.048), bold=False)
-    wrapped = textwrap.wrap(sub, width=38)[:2]
-    ty = int(h * 0.61)
+    f_sub = _load_font(int(h * 0.044), bold=False)
+    wrapped = textwrap.wrap(sub, width=42)[:2]
+    ty = card_center_y + mh // 2 + int(h * 0.04)
     for line in wrapped:
         lb = draw.textbbox((0, 0), line, font=f_sub)
         lw = lb[2] - lb[0]
         draw.text(((w - lw) // 2, ty), line, font=f_sub, fill=TEXT_MAIN)
-        ty += int(h * 0.068)
+        ty += int(h * 0.062)
 
     img.save(out_path, "PNG")
     return out_path
@@ -90,20 +111,24 @@ def render_stat_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int
 def render_chart_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int]) -> Path:
     w, h = size
     dpi = 100
+    labels = scene.get("chart_labels") or []
+    values = scene.get("chart_values") or []
+    if not labels or not values or len(labels) != len(values):
+        return render_editorial_card(scene, out_path, size)
+
     fig, ax = plt.subplots(figsize=(w / dpi, h / dpi), dpi=dpi)
-    fig.patch.set_facecolor("#0B101C")
+    fig.patch.set_facecolor("#090D18")
     ax.set_facecolor("#11192A")
 
-    labels = scene.get("chart_labels") or ["2023", "2024", "2025", "2026"]
-    values = scene.get("chart_values") or [30, 52, 74, 95]
-    title = str(scene.get("chart_title") or scene.get("headline") or "Market Trend")
+    title = str(scene.get("chart_title") or scene.get("headline") or "")
+    unit_fmt = str(scene.get("chart_unit") or "{v:,.1f}")
 
-    palette = ["#334155", "#0284C7", "#0EA5E9", "#F59E0B"]
+    palette = ["#38BDF8", "#0284C7", "#F59E0B", "#22C55E"]
     colors = [palette[i % len(palette)] for i in range(len(values))]
-    bars = ax.bar(labels, values, color=colors, width=0.55, edgecolor="none", zorder=3)
+    bars = ax.bar(labels, values, color=colors, width=0.52, edgecolor="none", zorder=3)
 
     ax.grid(axis="y", color="#1E293B", linestyle="--", linewidth=0.9, zorder=0)
-    ax.set_title(title, color="#F1F5F9", fontsize=20, fontweight="bold", pad=22)
+    ax.set_title(title, color="#F1F5F9", fontsize=19, fontweight="bold", pad=18)
     ax.tick_params(colors="#CBD5E1", labelsize=13)
     for spine in ("top", "right"):
         ax.spines[spine].set_visible(False)
@@ -111,20 +136,30 @@ def render_chart_card(scene: dict[str, Any], out_path: Path, size: tuple[int, in
         ax.spines[spine].set_color("#334155")
 
     max_v = max(values) if values else 100
-    ax.set_ylim(0, max_v * 1.22)
+    min_v = min(values) if values else 0
+    if min_v > 0 and max_v > 1000:
+        ax.set_ylim(min_v * 0.85, max_v * 1.12)
+    else:
+        ax.set_ylim(0, max_v * 1.24)
+
     for bar, v in zip(bars, values):
+        try:
+            txt = unit_fmt.format(v=v)
+        except Exception:
+            txt = f"{v:g}"
         ax.text(
             bar.get_x() + bar.get_width() / 2,
-            v + max_v * 0.03,
-            f"{v}",
+            v + (max_v - ax.get_ylim()[0]) * 0.035,
+            txt,
             ha="center",
             va="bottom",
             color="#F8FAFC",
-            fontsize=13,
+            fontsize=14,
             fontweight="bold",
         )
 
-    plt.tight_layout(pad=3.2)
+    # Extra bottom margin so captions never collide with x-axis labels
+    fig.subplots_adjust(left=0.10, right=0.92, top=0.82, bottom=0.28)
     fig.savefig(out_path, facecolor=fig.get_facecolor(), dpi=dpi)
     plt.close(fig)
     return out_path
@@ -132,37 +167,51 @@ def render_chart_card(scene: dict[str, Any], out_path: Path, size: tuple[int, in
 
 def render_editorial_card(scene: dict[str, Any], out_path: Path, size: tuple[int, int]) -> Path:
     w, h = size
+    sid = int(scene.get("id", 1))
+    total = int(scene.get("total_scenes", max(sid, 1)))
     img = Image.new("RGB", (w, h), BG_DARK)
     draw = ImageDraw.Draw(img)
+    _draw_canvas_bg(img, draw, size, sid, total)
 
-    step = max(56, w // 18)
-    for x in range(0, w, step):
-        draw.line([(x, 0), (x, h)], fill=(18, 26, 42), width=1)
-    for y in range(0, h, step):
-        draw.line([(0, y), (w, y)], fill=(18, 26, 42), width=1)
+    # Left vertical accent bar
+    draw.rectangle([0, 0, int(w * 0.012), h], fill=CYAN)
 
-    draw.rectangle([0, 0, int(w * 0.015), h], fill=CYAN)
+    # Card strictly above bottom caption safe zone (bottom <= 0.72 * h)
+    pad_x, pad_top, pad_bot = int(w * 0.09), int(h * 0.12), int(h * 0.28)
     draw.rounded_rectangle(
-        [int(w * 0.09), int(h * 0.20), int(w * 0.91), int(h * 0.80)],
+        [pad_x, pad_top, w - pad_x, h - pad_bot],
         radius=24,
         fill=PANEL_DARK,
-        outline=(51, 65, 85),
+        outline=BORDER_SUBTLE,
         width=2,
     )
 
-    f_tag = _load_font(int(h * 0.034), bold=True)
-    sid = int(scene.get("id", 1))
-    draw.text((int(w * 0.14), int(h * 0.28)), f"CHAPTER {sid:02d}  •  US / UK BRIEF", font=f_tag, fill=AMBER)
+    f_tag = _load_font(int(h * 0.031), bold=True)
+    draw.text((pad_x + 48, pad_top + int(h * 0.055)), f"POINT {sid:02d} / {total:02d}  •  US / UK BRIEF", font=f_tag, fill=AMBER)
 
-    title = str(scene.get("headline") or scene.get("narration", "")[:60])
-    f_title = _load_font(int(h * 0.072), bold=True)
-    lines = textwrap.wrap(title, width=28)[:3]
-    ty = int(h * 0.37)
-    for line in lines:
-        draw.text((int(w * 0.14), ty), line, font=f_title, fill=TEXT_MAIN)
-        ty += int(h * 0.095)
+    title = str(scene.get("headline") or "")
+    body = str(scene.get("body") or "")
 
-    draw.rectangle([int(w * 0.14), int(h * 0.71), int(w * 0.32), int(h * 0.718)], fill=CYAN)
+    f_title = _load_font(int(h * 0.064), bold=True)
+    title_lines = textwrap.wrap(title, width=32)[:2]
+    ty = pad_top + int(h * 0.125)
+    for line in title_lines:
+        draw.text((pad_x + 48, ty), line, font=f_title, fill=TEXT_MAIN)
+        ty += int(h * 0.088)
+
+    # Accent divider
+    ty += int(h * 0.018)
+    draw.rectangle([pad_x + 48, ty, pad_x + 210, ty + 5], fill=CYAN)
+    ty += int(h * 0.042)
+
+    if body:
+        f_body = _load_font(int(h * 0.038), bold=False)
+        body_lines = textwrap.wrap(body, width=54)[:3]
+        for line in body_lines:
+            if ty + int(h * 0.05) < h - pad_bot - 16:
+                draw.text((pad_x + 48, ty), line, font=f_body, fill=TEXT_MUTED)
+                ty += int(h * 0.056)
+
     img.save(out_path, "PNG")
     return out_path
 
@@ -225,10 +274,10 @@ def generate_visuals(
         prompt = scene.get("visual_prompt") or scene.get("headline") or ""
 
         if vtype == "stat_card":
-            _log(f"Image Engine {sid}/{len(timed_scenes)}: dark-mode stat card")
+            _log(f"Image Engine {sid}/{len(timed_scenes)}: dark-mode stat card ({scene.get('metric', '')})")
             render_stat_card(scene, out_path, size)
         elif vtype == "chart":
-            _log(f"Image Engine {sid}/{len(timed_scenes)}: dark-mode chart")
+            _log(f"Image Engine {sid}/{len(timed_scenes)}: real data chart")
             render_chart_card(scene, out_path, size)
         else:
             ok = False

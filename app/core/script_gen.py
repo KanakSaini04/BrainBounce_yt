@@ -15,12 +15,162 @@ def _word_count(text: str) -> int:
     return len(re.findall(r"\S+", text))
 
 
+def _clean_sentence(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _extract_headline(text: str, topic: str, idx: int) -> str:
-    clean = re.sub(r"[^a-zA-Z0-9\s$£%.,'-]", "", text).strip()
-    words = clean.split()
-    if len(words) <= 7:
-        return clean.rstrip(".,")
-    return " ".join(words[:7]).rstrip(".,") + "..."
+    """Return a clean, readable short headline without ugly mid-sentence '...'."""
+    # Prefer the first short sentence or clause
+    first_sent = re.split(r"(?<=[.!?])\s+", _clean_sentence(text))[0]
+    first_sent = first_sent.strip().rstrip(".")
+    # Split on natural clause separators if sentence is long
+    clauses = re.split(r"[:;—–]\s*", first_sent)
+    candidate = clauses[0].strip() if len(clauses[0].split()) >= 4 else first_sent
+    words = candidate.split()
+    if len(words) <= 10:
+        return candidate.rstrip(",;")
+    # If still long, split on comma if first clause makes sense
+    comma_parts = [p.strip() for p in candidate.split(",") if p.strip()]
+    if len(comma_parts) > 1 and 4 <= len(comma_parts[0].split()) <= 10:
+        return comma_parts[0]
+    # Take up to 10 words cleanly without trailing stopwords or '...'
+    short = words[:10]
+    trailing_stop = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "at", "with", "that", "as", "is", "are", "was", "were", "by", "from", "into"}
+    while len(short) > 4 and short[-1].lower().rstrip(",;:") in trailing_stop:
+        short.pop()
+    return " ".join(short).rstrip(",;:")
+
+
+def _extract_body_line(text: str, headline: str) -> str:
+    """Extract a concise supporting sentence/phrase for editorial cards."""
+    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", _clean_sentence(text)) if s.strip()]
+    if len(sents) >= 2:
+        cand = sents[1]
+    else:
+        cand = sents[0] if sents else ""
+    if cand.lower().rstrip(".") == headline.lower().rstrip("."):
+        return ""
+    words = cand.split()
+    if len(words) > 20:
+        cand = " ".join(words[:20]).rstrip(",;:") + "."
+    return cand
+
+
+def _format_number_short(num_str: str, unit: str) -> str:
+    u = unit.lower().strip()
+    if "trillion" in u:
+        return f"{num_str}T"
+    if "billion" in u:
+        return f"{num_str}B"
+    if "million" in u:
+        return f"{num_str}M"
+    if "percent" in u or u == "%":
+        return f"{num_str}%"
+    return num_str
+
+
+def _extract_real_metric(text: str) -> tuple[str, str] | None:
+    """Extract a REAL numeric metric from text (currency, trillions/billions, percent). Returns (display, context) or None."""
+    # 1. Currency + scale: "$1.8 trillion" or "1.8 trillion dollars" or "$330"
+    m = re.search(
+        r"(?:\$|£)\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(trillion|billion|million|T|B|M)?\b",
+        text,
+        re.I,
+    )
+    if m:
+        sym = "$" if "$" in m.group(0) else "£"
+        val = m.group(1)
+        unit = m.group(2) or ""
+        return (f"{sym}{_format_number_short(val, unit)}", _extract_headline(text, "", 0))
+
+    m = re.search(
+        r"\b(\d+(?:\.\d+)?)\s*(trillion|billion|million)\s*(?:dollars|pounds|euros)?\b",
+        text,
+        re.I,
+    )
+    if m:
+        val = m.group(1)
+        unit = m.group(2)
+        sym = "£" if "pound" in m.group(0).lower() else "$"
+        return (f"{sym}{_format_number_short(val, unit)}", _extract_headline(text, "", 0))
+
+    # 2. Percentages: "14 percent" or "20%"
+    m = re.search(r"\b(\d+(?:\.\d+)?)\s*(%|percent)\b", text, re.I)
+    if m:
+        val = m.group(1)
+        # Check if sentence mentions growth/up/lift/surge
+        prefix = "+" if re.search(r"\b(up|grew|grown|surged|lifted|gain|gains|rose|rising|climb)\b", text, re.I) else ""
+        return (f"{prefix}{val}%", _extract_headline(text, "", 0))
+
+    # 3. Large index numbers like "7,300" (ignore years 2020-2035)
+    m = re.search(r"\b(\d{1,3}(?:,\d{3})+)\b", text)
+    if m:
+        return (m.group(1), _extract_headline(text, "", 0))
+
+    return None
+
+
+def _extract_real_chart(text: str) -> dict[str, Any] | None:
+    """Only create a chart when the narration explicitly compares 2+ REAL numeric values."""
+    # Case A: "$1.8T vs $1.1T" / "1.8 trillion ... up from 1.1 trillion"
+    t_matches = re.findall(r"(?:\$|£)?(\d+(?:\.\d+)?)\s*(trillion|billion|T|B)\b", text, re.I)
+    if len(t_matches) >= 2:
+        vals = [float(v) for v, _ in t_matches[:3]]
+        unit = "T" if "t" in t_matches[0][1].lower() else "B"
+        # Use explicit year labels if present, else clean labels
+        years = re.findall(r"\b(202[4-9])\b", text)
+        if len(years) >= len(vals):
+            labels = years[: len(vals)]
+        else:
+            labels = [f"Point {k+1}" for k in range(len(vals))]
+        if len(vals) == 2 and "from" in text.lower() and vals[0] > vals[1]:
+            # Reorder chronological: lower earlier value -> higher later value
+            vals = [vals[1], vals[0]]
+            if len(years) >= 2:
+                labels = sorted(years[:2])
+        return {
+            "chart_title": _extract_headline(text, "", 0),
+            "chart_labels": labels,
+            "chart_values": vals,
+            "chart_unit": f"${{v:.1f}}{unit}",
+            "chart_suffix": unit,
+        }
+
+    # Case B: Percentage comparison ("20 percent ... 5 percent")
+    p_matches = re.findall(r"\b(\d+(?:\.\d+)?)\s*(?:%|percent)\b", text, re.I)
+    if len(p_matches) >= 2:
+        vals = [float(v) for v in p_matches[:3]]
+        labels = [f"Metric {k+1}" for k in range(len(vals))]
+        if "gdp" in text.lower() and len(vals) == 2:
+            labels = ["Digital / AI", "Overall GDP"] if vals[0] > vals[1] else ["Overall GDP", "Digital / AI"]
+        return {
+            "chart_title": _extract_headline(text, "", 0),
+            "chart_labels": labels,
+            "chart_values": vals,
+            "chart_unit": "{v:.0f}%",
+            "chart_suffix": "%",
+        }
+
+    # Case C: Index levels ("7,300 ... 6,000 ... 6,500")
+    i_matches = re.findall(r"\b(\d{1,3}(?:,\d{3})+)\b", text)
+    if len(i_matches) >= 2:
+        vals = [float(v.replace(",", "")) for v in i_matches[:3]]
+        if len(vals) == 3 and "dip" in text.lower():
+            labels = ["Start 2027", "Downside Dip", "Year-End"]
+        elif len(vals) == 2:
+            labels = ["Current", "Target"]
+        else:
+            labels = [f"Level {k+1}" for k in range(len(vals))]
+        return {
+            "chart_title": _extract_headline(text, "", 0),
+            "chart_labels": labels,
+            "chart_values": vals,
+            "chart_unit": "{v:,.0f}",
+            "chart_suffix": "",
+        }
+
+    return None
 
 
 def _split_into_scenes(
@@ -53,37 +203,36 @@ def _split_into_scenes(
     scenes: list[dict[str, Any]] = []
     total = len(chunks)
     for i, text in enumerate(chunks, start=1):
-        has_numbers = bool(re.search(r"(\$|£|%|\d+\s*(billion|million|trillion|x|percent))", text, re.I))
+        headline = _extract_headline(text, topic, i)
+        body = _extract_body_line(text, headline)
+        prompt = f"{style_prefix}. Scene about {topic}: {headline}. Context: {niche}."
+
+        real_chart = _extract_real_chart(text) if i > 1 else None
+        real_metric = _extract_real_metric(text) if (i > 1 and not real_chart) else None
+
         if i == 1:
             vtype = "image"
-        elif has_numbers and (i % 2 == 0):
-            vtype = "stat_card"
-        elif i % 3 == 0:
+        elif real_chart:
             vtype = "chart"
+        elif real_metric:
+            vtype = "stat_card"
         else:
             vtype = "image"
 
-        headline = _extract_headline(text, topic, i)
-        prompt = f"{style_prefix}. Scene about {topic}: {headline}. Context: {niche}."
         scene: dict[str, Any] = {
             "id": i,
+            "total_scenes": total,
             "narration": text,
             "visual_type": vtype,
             "headline": headline,
+            "body": body,
             "visual_prompt": prompt,
         }
-        if vtype == "stat_card":
-            m = re.search(
-                r"((?:\$|£)\s?\d+(?:\.\d+)?\s*(?:B|M|T|billion|million|trillion)?|\d+(?:\.\d+)?%|\d+(?:\.\d+)?x)",
-                text,
-                re.I,
-            )
-            scene["metric"] = m.group(1).strip() if m else f"0{i}/{total:02d}"
-            scene["subtext"] = headline
-        elif vtype == "chart":
-            scene["chart_title"] = headline[:48]
-            scene["chart_labels"] = ["2023", "2024", "2025", "2026"]
-            scene["chart_values"] = [28 + (i * 3) % 15, 46 + (i * 4) % 18, 69 + (i * 5) % 15, 92]
+        if vtype == "stat_card" and real_metric:
+            scene["metric"] = real_metric[0]
+            scene["subtext"] = real_metric[1]
+        elif vtype == "chart" and real_chart:
+            scene.update(real_chart)
         scenes.append(scene)
     return scenes
 

@@ -154,7 +154,8 @@ def synthesize_scenes(
             except Exception as exc:
                 m, v = find_kokoro_model()
                 if m and v:
-                    _log(f"Edge-TTS failed ({exc.__class__.__name__}) — auto-switching to Kokoro offline!")
+                    _log(f"Edge-TTS failed ({exc.__class__.__name__}) — locking Kokoro offline for remaining scenes.")
+                    use_kokoro = True
                     part_path = audio_dir / f"scene_{sid:03d}.wav"
                     cues = _run_kokoro_tts(text, voice, part_path)
                 else:
