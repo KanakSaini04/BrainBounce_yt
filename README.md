@@ -1,34 +1,61 @@
-# AiVideo Studio v1.0
+# AiVideo — Offline YouTube Shorts Pipeline
 
-Organization-grade automated YouTube production system for **Tech, AI, and Finance (US / UK audience)**.
+**100% free · 100% offline · 0 APIs · Unlimited local renders**
 
-## Folder Structure
-```text
-AiVideo/
-├── 1_Voice_Engine/    # Edge-TTS (locked US Andrew) + Kokoro-82M FP16 offline + SRT captions
-├── 2_Image_Engine/    # Dark-mode charts, stat cards, editorial slides + optional API/SD hooks
-├── 3_Video_Engine/    # FFmpeg renderer (Ken Burns zoom, captions, auto ambient BGM mixing)
-├── app/
-│   ├── app.py         # 5-tab Windows desktop monitoring & production console
-│   ├── core/          # config, logger, compliance, storage (FIFO), script_gen, packaging, pipeline
-│   └── logs/          # Persistent run logs & runs.json ledger
-├── finaloutput/       # Active videos (MAX 3, FIFO — oldest auto-moves to warehouse/<category>/)
-├── warehouse/         # Archived videos by category (AI/, Tech/, Finance/, Uncategorized/)
-├── library/           # Reusable assets (music/, fonts/, scripts/)
-├── docs/              # Rules & compliance, licenses, architecture, operations guide, launch plan
-└── config.json, LICENSE, README.md, requirements.txt, run_app.bat, setup.bat
+Builds vertical `1080×1920` (9:16, 30 fps, 30s) YouTube Shorts with local **Remotion** rendering, **Kokoro-82M** offline US voiceover, procedural marimba/pop/tick/ding audio, and ready-to-upload `.txt` metadata (title, description, tags, pinned comment).
+
+## Active Formats
+
+1. **`QuizOnlyShort`** (`quiz_short.mp4`) — Quiz Blitz style flat solid blue/red/white/yellow 3-round quiz (Easy → Medium → Hard) with offline voiceover.
+2. **`PhysicsOnlyShort`** (`physics_short.mp4`) — Pure black RoBounce/ViralBalls style growing bouncing ball with geometric bounce lines, ascending pentatonic marimba notes, and escape burst.
+3. **`QuizPhysicsShort`** (`combined_short` / `out\quiz_physics_short.mp4`) — Both combined in one Short (Quiz Blitz cards on top, bouncing ball arena below).
+
+## Quick Run
+
+From `C:\Users\kanak\Music\AiVideo`:
+
+```powershell
+# Build BOTH separate Shorts (saves to motion_engine\out\YYYY-MM-DD\)
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only both
+
+# Build only Quiz Short
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only quiz
+
+# Build only Physics Short
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only physics
 ```
 
-## Quick Start
-1. Double-click **`run_app.bat`** to open the desktop **Monitoring & Production Console**.
-2. Check **Monitor** tab (FFmpeg, US Andrew voice, Kokoro offline, GPU, Music, FIFO all green).
-3. Go to **Generate** → pick topic or load `library/scripts/video_01_script.txt` → click **Generate Video(s)**.
-4. Review outputs inside **FinalOutput & Warehouse** tab (`final_video.mp4`, `metadata.txt`, `compliance_report.json`).
+Each output folder contains:
+- `quiz_short.mp4` + `quiz_short.txt`
+- `physics_short.mp4` + `physics_short.txt`
 
-## Documentation
-- [Rules & Compliance](docs/RULES_AND_COMPLIANCE.md)
-- [Licenses & Attributions](docs/LICENSES_AND_ATTRIBUTIONS.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Operations Guide](docs/OPERATIONS_GUIDE.md)
-- [Jan 1 Launch Plan](docs/LAUNCH_JAN1.md)
-- [LICENSE](LICENSE) (MIT)
+Used questions and physics seeds are logged in `motion_engine\out\used_log.json` so daily videos do not repeat.
+
+## Folder Map
+
+```text
+AiVideo/
+├── 1_Voice_Engine/models/      # Local Kokoro-82M FP16 ONNX model + voices
+├── library/music/              # Local ambient background pad (.wav)
+├── motion_engine/
+│   ├── build_daily_batch.py    # Daily offline builder (Quiz + Physics + metadata)
+│   ├── generate_quiz_physics.py# Combined Quiz + Physics generator
+│   ├── src/
+│   │   ├── Root.tsx            # Registers the 3 active compositions
+│   │   ├── QuizOnlyShort.tsx   # Flat Quiz Blitz Short
+│   │   ├── PhysicsOnlyShort.tsx# Pure black bouncing ball Short
+│   │   ├── QuizPhysicsShort.tsx# Combined Quiz + Physics Short
+│   │   └── *Data.json          # Precomputed frames, bounces, questions
+│   └── out/
+│       ├── YYYY-MM-DD/         # Daily rendered MP4s + upload metadata (.txt)
+│       ├── quiz_physics_short.mp4
+│       └── used_log.json       # Tracks used questions & physics seeds
+├── docs/
+│   └── SYSTEM_DOC.md           # Full architecture, rules & daily workflow
+├── .venv/                      # Python 3.12 environment
+└── README.md
+```
+
+## Full Documentation
+
+See [`docs/SYSTEM_DOC.md`](docs/SYSTEM_DOC.md) for licenses, daily 3-video upload workflow, adding new questions, and troubleshooting.

@@ -1,5 +1,7 @@
 # Python & virtual environment
 .venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
 *$py.class
@@ -22,6 +24,24 @@ out/
 models/
 1_Voice_Engine/models/
 
+# Secrets & local overrides
+.env
+.env.*
+*.env
+config.local.json
+secrets/
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+client_secret*.json
+credentials*.json
+token.json
+tokens.json
+*_key.txt
+*_secret.txt
+
 # Generated media & runtime logs
 projects/
 finaloutput/
@@ -30,10 +50,6 @@ final-output/
 warehouse/
 app/logs/
 logs/
-
-# Secrets & local overrides
-.env
-config.local.json
 
 # OS & IDE files
 .idea/

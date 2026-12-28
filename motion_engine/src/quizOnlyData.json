@@ -1,0 +1,52 @@
+{
+  "rounds": [
+    {
+      "id": 1,
+      "level": "EASY",
+      "question": "3 + 5 \u00d7 2 = ?",
+      "options": [
+        "16",
+        "13",
+        "11",
+        "10"
+      ],
+      "correctIndex": 1,
+      "explanation": "Multiply first: 3 + 10 = 13",
+      "startFrame": 66,
+      "countdownFrames": 180,
+      "revealFrames": 90
+    },
+    {
+      "id": 2,
+      "level": "MEDIUM",
+      "question": "5, 10, 20, 40, ?",
+      "options": [
+        "60",
+        "80",
+        "90",
+        "100"
+      ],
+      "correctIndex": 1,
+      "explanation": "Double each number: 40 \u00d7 2 = 80",
+      "startFrame": 336,
+      "countdownFrames": 180,
+      "revealFrames": 90
+    },
+    {
+      "id": 3,
+      "level": "HARD",
+      "question": "I'm an odd number.\nTake away 1 letter,\nI become even.",
+      "options": [
+        "Nine",
+        "Seven",
+        "Eleven",
+        "Five"
+      ],
+      "correctIndex": 1,
+      "explanation": "SEVEN minus S = EVEN!",
+      "startFrame": 606,
+      "countdownFrames": 180,
+      "revealFrames": 114
+    }
+  ]
+}
