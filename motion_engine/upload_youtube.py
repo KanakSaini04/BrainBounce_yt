@@ -83,7 +83,7 @@ def get_youtube_service():
 
     creds = None
     if TOKEN_PATH.exists():
-        creds = Credentials.from_authorized_user_file(str(TOKEN_PATH), SCOPES)
+        creds = Credentials.from_authorized_user_file(str(TOKEN_PATH))
 
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
