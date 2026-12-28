@@ -28,6 +28,8 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+from publish_registry import check_duplicate, record_published
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRETS_DIR = BASE_DIR / "secrets"
 CLIENT_SECRET = SECRETS_DIR / "youtube_client_secret.json"
@@ -115,6 +117,7 @@ def upload_short(
     publish_at: str | None = None,
     thumb_path: Path | None = None,
     srt_path: Path | None = None,
+    allow_duplicate: bool = False,
 ) -> str:
     if not video_path.exists():
         raise FileNotFoundError(f"Video not found: {video_path}")
@@ -123,6 +126,12 @@ def upload_short(
         title, desc, tags = parse_meta_txt(meta_path)
     else:
         title, desc, tags = video_path.stem.replace("_", " ").title() + " #Shorts", "#Shorts", ["shorts"]
+
+    # Strict uniqueness gate — block duplicate MP4, title, or script/subtitles
+    if not allow_duplicate:
+        is_dup, reason = check_duplicate(video_path, title, srt_path)
+        if is_dup:
+            raise RuntimeError(f"BLOCKED BY UNIQUENESS GATE: {reason}")
 
     status_body: dict[str, object] = {
         "privacyStatus": "private" if publish_at else privacy,
@@ -158,6 +167,8 @@ def upload_short(
 
     vid = response["id"]
     print(f"UPLOADED: https://youtube.com/shorts/{vid}")
+    record_published(vid, video_path, title, str(status_body["privacyStatus"]), srt_path)
+    print("RECORDED: out\\published_log.json")
 
     # Optional custom thumbnail
     if thumb_path and thumb_path.exists():
@@ -201,6 +212,7 @@ def main() -> None:
     parser.add_argument("--subtitle", default="", help="Optional path to .srt subtitle file")
     parser.add_argument("--privacy", choices=["private", "unlisted", "public"], default="private")
     parser.add_argument("--publish-at", default="", help="Optional ISO-8601 UTC schedule time")
+    parser.add_argument("--allow-duplicate", action="store_true", help="Override uniqueness gate")
     args = parser.parse_args()
 
     v_path = Path(args.video)
@@ -208,7 +220,15 @@ def main() -> None:
     t_path = find_companion(v_path, args.thumbnail, (".png", ".jpg", ".jpeg"))
     s_path = find_companion(v_path, args.subtitle, (".srt",))
     try:
-        upload_short(v_path, m_path, args.privacy, args.publish_at or None, t_path, s_path)
+        upload_short(
+            v_path,
+            m_path,
+            args.privacy,
+            args.publish_at or None,
+            t_path,
+            s_path,
+            allow_duplicate=args.allow_duplicate,
+        )
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
