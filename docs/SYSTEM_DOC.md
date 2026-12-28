@@ -1,8 +1,8 @@
-# System Documentation — AiVideo Shorts Engine
+# System Documentation — BrainBounce_yt Shorts Engine
 
 ## 1. Purpose & Hard Rules
 
-- **Goal:** Unlimited, **\$0**, **100% offline** YouTube Shorts engine targeting high-retention US/global audiences at up to **3 Shorts/day**.
+- **Goal:** Unlimited, **$0**, **100% offline** YouTube Shorts engine targeting high-retention US/global audiences at up to **3 Shorts/day**.
 - **Design rule:** Flat, bold, high-contrast human-looking visuals — **no gradients, no neon glows, no glassmorphic dark-blue AI slop**.
   - **Quiz format:** Solid Quiz Blitz blue (`#0057E7`), red header banner (`#E60023`), white cards with black text and hard offset shadows, yellow accents (`#FFE600`), green reveal (`#00C853`).
   - **Physics format:** Pure solid black (`#000000`), crisp white rotating ring, flat primary ball colors, geometric bounce lines, live bounce & ball-size counters.
@@ -14,10 +14,10 @@
 
 | Component | License | Commercial YouTube Use | Cost |
 |---|---|---|---|
-| **Remotion** | Remotion Free License (individuals & teams ≤ 3) | Allowed | \$0 |
-| **Kokoro-82M** (local ONNX FP16) | Apache 2.0 | Allowed | \$0 |
-| **FFmpeg** | Local binary | Allowed | \$0 |
-| **Procedural Audio** (numpy sine/chime synthesis) | Self-generated | Allowed | \$0 |
+| **Remotion** | Remotion Free License (individuals & teams ≤ 3) | Allowed | $0 |
+| **Kokoro-82M** (local ONNX FP16) | Apache 2.0 | Allowed | $0 |
+| **FFmpeg** | Local binary | Allowed | $0 |
+| **Procedural Audio** (numpy sine/chime synthesis) | Self-generated | Allowed | $0 |
 
 ---
 

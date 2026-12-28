@@ -1,4 +1,4 @@
-# AiVideo — Offline YouTube Shorts Pipeline
+# BrainBounce_yt — Offline YouTube Shorts Pipeline
 
 **100% free · 100% offline · 0 APIs · Unlimited local renders**
 
@@ -12,7 +12,7 @@ Builds vertical `1080×1920` (9:16, 30 fps, 30s) YouTube Shorts with local **Rem
 
 ## Quick Run
 
-From `C:\Users\kanak\Music\AiVideo`:
+From `C:\Users\kanak\Music\BrainBounce_yt`:
 
 ```powershell
 # Build BOTH separate Shorts (saves to motion_engine\out\YYYY-MM-DD\)
@@ -34,7 +34,7 @@ Used questions and physics seeds are logged in `motion_engine\out\used_log.json`
 ## Folder Map
 
 ```text
-AiVideo/
+BrainBounce_yt/
 ├── 1_Voice_Engine/models/      # Local Kokoro-82M FP16 ONNX model + voices
 ├── library/music/              # Local ambient background pad (.wav)
 ├── motion_engine/
