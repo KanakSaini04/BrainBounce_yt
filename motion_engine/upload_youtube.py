@@ -1,13 +1,19 @@
 r"""
 Local YouTube Data API v3 Shorts Uploader for BrainBounce_yt (@BrainBounce_yt).
 
+Supports:
+  - Title, Description, Tags (parsed from matching .txt metadata file)
+  - Custom Thumbnail (--thumbnail <path.jpg|png>, or auto-detected <video>.png/.jpg)
+  - Subtitles / Captions (--subtitle <path.srt>, or auto-detected <video>.srt)
+  - Privacy (private / unlisted / public) & Scheduling (--publish-at ISO-8601 UTC)
+
 Uses:
   C:\Users\kanak\Music\BrainBounce_yt\secrets\youtube_client_secret.json
 Saves one-time OAuth token to:
   C:\Users\kanak\Music\BrainBounce_yt\secrets\token.json
 
 Usage:
-  python upload_youtube.py --video out\2026-12-28\quiz_short.mp4 --meta out\2026-12-28\quiz_short.txt --privacy private
+  python upload_youtube.py --video out\2026-12-28\quiz_short.mp4 --privacy private
 """
 from __future__ import annotations
 
@@ -46,15 +52,25 @@ def parse_meta_txt(meta_path: Path) -> tuple[str, str, list[str]]:
             title = f"{title} #Shorts"
         title = title[:100]
 
-    m_desc = re.search(r"DESCRIPTION:\s*(.+?)(?:\n\s*PINNED COMMENT:|\Z)", text, flags=re.S)
+    m_desc = re.search(
+        r"DESCRIPTION:\s*(.+?)(?:\n\s*(?:TAGS:|SUBTITLE:|PINNED COMMENT:)|\Z)",
+        text,
+        flags=re.S,
+    )
     if m_desc:
         desc = m_desc.group(1).strip()
         if "#shorts" not in desc.lower():
             desc = f"{desc}\n\n#Shorts"
 
-    found_tags = re.findall(r"#([A-Za-z0-9_]+)", desc)
-    if found_tags:
-        tags = list(dict.fromkeys([t.lower() for t in found_tags] + ["shorts"]))[:15]
+    m_tags = re.search(r"TAGS:\s*(.+)", text)
+    if m_tags:
+        parsed = [t.strip().lstrip("#") for t in m_tags.group(1).split(",") if t.strip()]
+        if parsed:
+            tags = list(dict.fromkeys(parsed + ["shorts"]))[:20]
+    else:
+        found_tags = re.findall(r"#([A-Za-z0-9_]+)", desc)
+        if found_tags:
+            tags = list(dict.fromkeys([t.lower() for t in found_tags] + ["shorts"]))[:15]
 
     return title, desc, tags
 
@@ -81,7 +97,25 @@ def get_youtube_service():
     return build("youtube", "v3", credentials=creds)
 
 
-def upload_short(video_path: Path, meta_path: Path, privacy: str = "private", publish_at: str | None = None) -> str:
+def find_companion(video_path: Path, explicit: str, exts: tuple[str, ...]) -> Path | None:
+    if explicit:
+        p = Path(explicit)
+        return p if p.exists() else None
+    for ext in exts:
+        cand = video_path.with_suffix(ext)
+        if cand.exists():
+            return cand
+    return None
+
+
+def upload_short(
+    video_path: Path,
+    meta_path: Path,
+    privacy: str = "private",
+    publish_at: str | None = None,
+    thumb_path: Path | None = None,
+    srt_path: Path | None = None,
+) -> str:
     if not video_path.exists():
         raise FileNotFoundError(f"Video not found: {video_path}")
 
@@ -114,6 +148,7 @@ def upload_short(video_path: Path, meta_path: Path, privacy: str = "private", pu
 
     print(f">>> Uploading: {video_path.name}")
     print(f"    Title:   {title}")
+    print(f"    Tags:    {', '.join(tags)}")
     print(f"    Privacy: {status_body['privacyStatus']}")
     response = None
     while response is None:
@@ -123,6 +158,38 @@ def upload_short(video_path: Path, meta_path: Path, privacy: str = "private", pu
 
     vid = response["id"]
     print(f"UPLOADED: https://youtube.com/shorts/{vid}")
+
+    # Optional custom thumbnail
+    if thumb_path and thumb_path.exists():
+        try:
+            mime = "image/png" if thumb_path.suffix.lower() == ".png" else "image/jpeg"
+            yt.thumbnails().set(
+                videoId=vid,
+                media_body=MediaFileUpload(str(thumb_path), mimetype=mime),
+            ).execute()
+            print(f"THUMBNAIL SET: {thumb_path.name}")
+        except Exception as exc:
+            print(f"WARN: Thumbnail upload skipped ({exc})", file=sys.stderr)
+
+    # Optional SRT subtitle upload (requires youtube.force-ssl scope if enabled)
+    if srt_path and srt_path.exists():
+        try:
+            yt.captions().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": vid,
+                        "language": "en",
+                        "name": "English",
+                        "isDraft": False,
+                    }
+                },
+                media_body=MediaFileUpload(str(srt_path), mimetype="application/octet-stream"),
+            ).execute()
+            print(f"SUBTITLE SET: {srt_path.name}")
+        except Exception as exc:
+            print(f"WARN: Subtitle upload skipped ({exc})", file=sys.stderr)
+
     return vid
 
 
@@ -130,14 +197,18 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--video", required=True, help="Path to MP4 file")
     parser.add_argument("--meta", default="", help="Path to .txt metadata file")
+    parser.add_argument("--thumbnail", default="", help="Optional path to .png/.jpg thumbnail")
+    parser.add_argument("--subtitle", default="", help="Optional path to .srt subtitle file")
     parser.add_argument("--privacy", choices=["private", "unlisted", "public"], default="private")
-    parser.add_argument("--publish-at", default="", help="Optional ISO-8601 UTC schedule time, e.g. 2026-12-29T14:00:00Z")
+    parser.add_argument("--publish-at", default="", help="Optional ISO-8601 UTC schedule time")
     args = parser.parse_args()
 
     v_path = Path(args.video)
     m_path = Path(args.meta) if args.meta else v_path.with_suffix(".txt")
+    t_path = find_companion(v_path, args.thumbnail, (".png", ".jpg", ".jpeg"))
+    s_path = find_companion(v_path, args.subtitle, (".srt",))
     try:
-        upload_short(v_path, m_path, args.privacy, args.publish_at or None)
+        upload_short(v_path, m_path, args.privacy, args.publish_at or None, t_path, s_path)
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)
