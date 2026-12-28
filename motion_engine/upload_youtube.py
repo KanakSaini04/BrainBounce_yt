@@ -27,7 +27,10 @@ SECRETS_DIR = BASE_DIR / "secrets"
 CLIENT_SECRET = SECRETS_DIR / "youtube_client_secret.json"
 TOKEN_PATH = SECRETS_DIR / "token.json"
 
-SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+]
 
 
 def parse_meta_txt(meta_path: Path) -> tuple[str, str, list[str]]:
