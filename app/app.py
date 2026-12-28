@@ -21,9 +21,11 @@ from app.core.config import (
     ROOT_DIR,
     SCRIPTS_DIR,
     US_UK_VOICES,
+    VIDEO_PRESETS,
     VOICE_ENGINE_OPTIONS,
     WAREHOUSE_CATEGORIES,
     WAREHOUSE_DIR,
+    get_active_preset,
     get_system_health,
     load_config,
     save_config,
@@ -185,6 +187,20 @@ class AiVideoApp(ctk.CTk):
         ctk.CTkLabel(opts, text="Min:").grid(row=1, column=4, sticky="w", padx=(0, 6))
         self.len_var = ctk.StringVar(value=str(self.cfg.get("target_minutes", 10)))
         ctk.CTkOptionMenu(opts, variable=self.len_var, values=["1", "2", "5", "8", "10", "12"], width=80).grid(row=1, column=5, sticky="w")
+
+        self._preset_map = {meta["label"]: key for key, meta in VIDEO_PRESETS.items()}
+        preset_labels = list(self._preset_map.keys())
+        cur_p_key = str(self.cfg.get("video_preset", "ai_tech")).lower()
+        cur_p_lbl = VIDEO_PRESETS.get(cur_p_key, VIDEO_PRESETS["ai_tech"])["label"]
+        ctk.CTkLabel(opts, text="Style:").grid(row=2, column=0, sticky="w", padx=(0, 6), pady=(6, 0))
+        self.preset_var = ctk.StringVar(value=cur_p_lbl)
+        ctk.CTkOptionMenu(
+            opts,
+            variable=self.preset_var,
+            values=preset_labels,
+            width=215,
+            command=self._on_preset_change,
+        ).grid(row=2, column=1, sticky="w", padx=(0, 14), pady=(6, 0))
 
         btn_row = ctk.CTkFrame(t, fg_color="transparent")
         btn_row.pack(fill="x", padx=12, pady=(0, 10))
@@ -354,6 +370,17 @@ class AiVideoApp(ctk.CTk):
     def _set_progress(self, val: float, stage: str) -> None:
         self.after(0, lambda: (self.progress.set(val), self.status_lbl.configure(text=stage)))
 
+    def _on_preset_change(self, selected_label: str) -> None:
+        key = self._preset_map.get(selected_label, "ai_tech")
+        preset = VIDEO_PRESETS.get(key, VIDEO_PRESETS["ai_tech"])
+        self.cfg["video_preset"] = key
+        if key != "custom":
+            self.cfg["niche"] = preset["niche"]
+            self.cfg["style_prefix"] = preset["style_prefix"]
+            self.cfg["badge_label"] = preset["badge"]
+            self.cat_var.set(preset["category"])
+        save_config(self.cfg)
+
     def _start_generation(self) -> None:
         topics = [line.strip() for line in self.topic_box.get("1.0", "end").splitlines() if line.strip()]
         if not topics:
@@ -362,6 +389,14 @@ class AiVideoApp(ctk.CTk):
         custom_script = self.script_box.get("1.0", "end").strip() if len(topics) == 1 else ""
         cat_sel = self.cat_var.get()
         cat = None if cat_sel == "Auto" else cat_sel
+
+        p_key = self._preset_map.get(self.preset_var.get(), "ai_tech")
+        self.cfg["video_preset"] = p_key
+        preset = get_active_preset(self.cfg)
+        if p_key != "custom":
+            self.cfg["niche"] = preset["niche"]
+            self.cfg["style_prefix"] = preset["style_prefix"]
+            self.cfg["badge_label"] = preset["badge"]
 
         self.cfg["voice_engine"] = self._engine_map[self.engine_var.get()]
         self.cfg["voice_name"] = self._voice_map[self.voice_var.get()]

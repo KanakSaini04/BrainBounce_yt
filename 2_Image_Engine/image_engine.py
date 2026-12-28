@@ -187,17 +187,21 @@ def render_editorial_card(scene: dict[str, Any], out_path: Path, size: tuple[int
     )
 
     f_tag = _load_font(int(h * 0.031), bold=True)
-    draw.text((pad_x + 48, pad_top + int(h * 0.055)), f"POINT {sid:02d} / {total:02d}  •  US / UK BRIEF", font=f_tag, fill=AMBER)
+    badge = str(scene.get("badge_label") or "BRIEF").upper()
+    draw.text((pad_x + 48, pad_top + int(h * 0.055)), f"POINT {sid:02d} / {total:02d}  •  {badge}", font=f_tag, fill=AMBER)
 
     title = str(scene.get("headline") or "")
     body = str(scene.get("body") or "")
 
-    f_title = _load_font(int(h * 0.064), bold=True)
-    title_lines = textwrap.wrap(title, width=32)[:2]
-    ty = pad_top + int(h * 0.125)
+    f_title_size = int(h * 0.056) if len(title) > 48 else int(h * 0.064)
+    f_title = _load_font(f_title_size, bold=True)
+    wrap_w = 38 if len(title) > 48 else 32
+    title_lines = textwrap.wrap(title, width=wrap_w)[:3]
+    ty = pad_top + int(h * 0.12)
+    step_y = int(h * 0.076) if len(title_lines) >= 3 else int(h * 0.088)
     for line in title_lines:
         draw.text((pad_x + 48, ty), line, font=f_title, fill=TEXT_MAIN)
-        ty += int(h * 0.088)
+        ty += step_y
 
     # Accent divider
     ty += int(h * 0.018)
@@ -245,6 +249,101 @@ def _try_local_sd(prompt: str, cmd_template: str, out_path: Path) -> bool:
         return False
 
 
+def _build_cinematic_prompt(scene: dict[str, Any], style_prefix: str) -> str:
+    """Turn a scene's topic/narration into a concrete visual prompt with no text requested."""
+    raw = str(scene.get("visual_prompt") or "").strip()
+    narration = str(scene.get("narration") or "").lower()
+    headline = str(scene.get("headline") or "").strip()
+
+    subject = headline
+    if any(w in narration for w in ("data center", "server", "hyperscaler", "networking", "cooling")):
+        subject = "vast futuristic dark AI data center corridor with glowing cyan fiber optic racks, atmospheric mist"
+    elif any(w in narration for w in ("nvidia", "chipmaker", "silicon", "custom chip", "hardware", "transformer")):
+        subject = "extreme macro cinematic shot of a glowing next-generation AI microchip processor wafer with copper and cyan light trails"
+    elif any(w in narration for w in ("wall street", "nasdaq", "s&p", "stock", "share price", "investors", "valuation")):
+        subject = "dramatic night aerial view of Wall Street financial district skyscrapers glowing with reflections and subtle market light streaks"
+    elif any(w in narration for w in ("london", "westminster", "uk ", "united kingdom", "britain", "atlantic")):
+        subject = "sleek moody twilight aerial view of London Canary Wharf financial skyline glowing in deep blue and amber"
+    elif any(w in narration for w in ("energy", "power grid", "electricity", "watt")):
+        subject = "cinematic dusk shot of high-voltage electrical transmission towers and glowing power substation feeding a tech campus"
+    elif any(w in narration for w in ("cyber", "payment", "banks", "financial system", "regulation")):
+        subject = "abstract futuristic digital cybersecurity vault with glowing translucent blue network nodes in a dark glass room"
+    elif any(w in narration for w in ("taiwan", "south korea", "supply chain", "export")):
+        subject = "moody wide shot of modern semiconductor cleanroom factory and illuminated cargo port at night"
+    elif any(w in narration for w in ("autonomous", "agent", "code", "software", "enterprise")):
+        subject = "minimalist dark developer studio desk with ultrawide curved monitors displaying glowing neural network geometry"
+    elif raw:
+        subject = raw
+
+    return f"{subject}. {style_prefix}. 16:9 widescreen cinematic photography, sharp focus, shallow depth of field, zero text, no words, no letters, no watermark."
+
+
+def _enhance_cinematic_image(out_path: Path, size: tuple[int, int], sid: int, total: int, badge: str = "") -> None:
+    """Apply subtle dark bottom vignette (for crisp captions) + top progress bar."""
+    w, h = size
+    with Image.open(out_path) as im:
+        base = im.convert("RGBA").resize((w, h), Image.Resampling.LANCZOS)
+
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+
+    # Bottom gradient scrim so white captions pop cleanly over any image
+    scrim_start = int(h * 0.62)
+    for y in range(scrim_start, h):
+        t = (y - scrim_start) / max(1, h - scrim_start)
+        alpha = int(195 * (t ** 1.35))
+        od.line([(0, y), (w, y)], fill=(6, 10, 20, alpha))
+
+    # Subtle top edge vignette + progress bar
+    for y in range(0, int(h * 0.14)):
+        t = 1.0 - (y / max(1, int(h * 0.14)))
+        od.line([(0, y), (w, y)], fill=(6, 10, 20, int(110 * t)))
+
+    od.rectangle([0, 0, w, 5], fill=(22, 32, 50, 200))
+    frac = max(0.02, min(1.0, sid / max(1, total)))
+    od.rectangle([0, 0, int(w * frac), 5], fill=(56, 189, 248, 255))
+
+    if badge:
+        f_badge = _load_font(int(h * 0.025), bold=True)
+        bb = od.textbbox((0, 0), badge, font=f_badge)
+        bw, bh = bb[2] - bb[0], bb[3] - bb[1]
+        bx, by = 28, 22
+        od.rounded_rectangle([bx, by, bx + bw + 24, by + bh + 14], radius=8, fill=(9, 13, 24, 175), outline=(56, 189, 248, 120), width=1)
+        od.text((bx + 12, by + 6), badge, font=f_badge, fill=(226, 232, 240, 240))
+
+    merged = Image.alpha_composite(base, overlay).convert("RGB")
+    merged.save(out_path, "PNG")
+
+
+def _try_gemini_image(prompt: str, api_key: str, out_path: Path, size: tuple[int, int]) -> bool:
+    """Generate a cinematic 16:9 image using the user's Gemini API key (Imagen 3)."""
+    if not api_key:
+        return False
+    import base64
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={api_key}"
+    payload = {
+        "instances": [{"prompt": prompt[:900]}],
+        "parameters": {"sampleCount": 1, "aspectRatio": "16:9"},
+    }
+    try:
+        resp = requests.post(url, json=payload, timeout=60)
+        if resp.status_code != 200:
+            return False
+        data = resp.json()
+        preds = data.get("predictions") or []
+        if not preds:
+            return False
+        b64 = preds[0].get("bytesBase64Encoded")
+        if not b64:
+            return False
+        out_path.write_bytes(base64.b64decode(b64))
+        with Image.open(out_path) as im:
+            im.convert("RGB").resize(size, Image.Resampling.LANCZOS).save(out_path, "PNG")
+        return True
+    except Exception:
+        return False
+
+
 def generate_visuals(
     timed_scenes: list[dict[str, Any]],
     output_dir: Path,
@@ -260,9 +359,16 @@ def generate_visuals(
     mode = cfg.get("visual_mode", "hybrid")
     image_api_url = str(cfg.get("image_api_url", "")).strip()
     local_sd_cmd = str(cfg.get("local_sd_command", "")).strip()
+    gemini_key = str(cfg.get("gemini_api_key", "")).strip()
+    gemini_image_down = False
+    style_prefix = str(cfg.get("style_prefix", "dark moody studio lighting, sleek editorial cinematic aesthetic")).strip()
+    badge_label = str(cfg.get("badge_label") or cfg.get("niche") or "BRIEF").strip().upper()
+    if len(badge_label) > 22:
+        badge_label = badge_label[:22].strip()
 
     vis_dir = output_dir / "visuals"
     vis_dir.mkdir(parents=True, exist_ok=True)
+    total = len(timed_scenes)
 
     result: list[dict[str, Any]] = []
     for scene in timed_scenes:
@@ -271,27 +377,37 @@ def generate_visuals(
         sid = int(scene["id"])
         vtype = scene.get("visual_type", "image")
         out_path = vis_dir / f"scene_{sid:03d}.png"
-        prompt = scene.get("visual_prompt") or scene.get("headline") or ""
+        prompt = _build_cinematic_prompt(scene, style_prefix)
+        scene_with_badge = dict(scene)
+        scene_with_badge.setdefault("badge_label", badge_label)
 
         if vtype == "stat_card":
-            _log(f"Image Engine {sid}/{len(timed_scenes)}: dark-mode stat card ({scene.get('metric', '')})")
-            render_stat_card(scene, out_path, size)
+            _log(f"Image Engine {sid}/{total}: dark-mode stat card ({scene.get('metric', '')})")
+            render_stat_card(scene_with_badge, out_path, size)
         elif vtype == "chart":
-            _log(f"Image Engine {sid}/{len(timed_scenes)}: real data chart")
-            render_chart_card(scene, out_path, size)
+            _log(f"Image Engine {sid}/{total}: real data chart")
+            render_chart_card(scene_with_badge, out_path, size)
         else:
             ok = False
             if mode in ("hybrid", "api") and image_api_url:
-                _log(f"Image Engine {sid}/{len(timed_scenes)}: fetching API image...")
+                _log(f"Image Engine {sid}/{total}: fetching API visual...")
                 ok = _try_custom_image_api(prompt, image_api_url, out_path, size)
+            if not ok and mode in ("hybrid", "api") and gemini_key and not gemini_image_down:
+                _log(f"Image Engine {sid}/{total}: generating cinematic visual (Gemini Imagen)...")
+                ok = _try_gemini_image(prompt, gemini_key, out_path, size)
+                if not ok and sid <= 2:
+                    gemini_image_down = True
+                    _log("Image Engine: Gemini Imagen unavailable on this key/plan (billing or quota), falling back.")
             if not ok and mode in ("hybrid", "local") and local_sd_cmd:
-                _log(f"Image Engine {sid}/{len(timed_scenes)}: running local SD...")
+                _log(f"Image Engine {sid}/{total}: running local SD...")
                 ok = _try_local_sd(prompt, local_sd_cmd, out_path)
-            if not ok:
-                _log(f"Image Engine {sid}/{len(timed_scenes)}: editorial slide")
-                render_editorial_card(scene, out_path, size)
+            if ok:
+                _enhance_cinematic_image(out_path, size, sid, total, badge=f"{sid:02d}/{total:02d} • {badge_label}")
+            else:
+                _log(f"Image Engine {sid}/{total}: editorial slide (fallback)")
+                render_editorial_card(scene_with_badge, out_path, size)
 
-        enriched = dict(scene)
+        enriched = dict(scene_with_badge)
         enriched["image_path"] = str(out_path)
         result.append(enriched)
     return result

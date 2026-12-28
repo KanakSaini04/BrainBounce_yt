@@ -45,6 +45,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "app_name": "AiVideo Studio",
     "niche": "AI & Tech Finance",
     "default_category": "AI",
+    "video_preset": "ai_tech",
+    "badge_label": "",
     "audience": "US / UK",
     "target_minutes": 10,
     "resolution": "1280x720",
@@ -72,6 +74,77 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "pexels_api_key": "",
     "local_sd_command": "",
 }
+
+VIDEO_PRESETS: dict[str, dict[str, str]] = {
+    "ai_tech": {
+        "label": "AI & Tech",
+        "niche": "AI & Technology",
+        "category": "AI",
+        "badge": "AI & TECH",
+        "style_prefix": "Sleek editorial cinematic tech photography, dark moody studio lighting, high contrast, subtle cyan and amber accents, no text, no watermark",
+    },
+    "finance": {
+        "label": "Finance & Markets",
+        "niche": "Finance & Markets",
+        "category": "Finance",
+        "badge": "MARKETS BRIEF",
+        "style_prefix": "Premium financial documentary cinematography, dramatic architectural lighting, deep slate and emerald gold accents, clean modern editorial, no text, no watermark",
+    },
+    "news": {
+        "label": "News & Explainer",
+        "niche": "World News & Explainer",
+        "category": "Uncategorized",
+        "badge": "EXPLAINER",
+        "style_prefix": "Clean broadcast documentary visual style, sharp editorial lighting, neutral dark slate palette with crisp blue highlights, photorealistic, no text, no watermark",
+    },
+    "science": {
+        "label": "Science & Space",
+        "niche": "Science & Space",
+        "category": "Tech",
+        "badge": "SCIENCE",
+        "style_prefix": "Awe-inspiring cinematic science documentary visual, deep cosmic indigo and cyan lighting, ultra sharp macro or aerial realism, no text, no watermark",
+    },
+    "history": {
+        "label": "History & Documentary",
+        "niche": "History & Documentary",
+        "category": "Uncategorized",
+        "badge": "DOCUMENTARY",
+        "style_prefix": "Atmospheric historical documentary cinematography, warm golden amber and deep shadow lighting, rich archival film texture, no text, no watermark",
+    },
+    "health": {
+        "label": "Health & Wellness",
+        "niche": "Health & Science",
+        "category": "Uncategorized",
+        "badge": "HEALTH BRIEF",
+        "style_prefix": "Clean calm modern medical science visual style, soft teal and deep navy studio lighting, minimalist editorial aesthetic, no text, no watermark",
+    },
+    "business": {
+        "label": "Business & Startups",
+        "niche": "Business & Startups",
+        "category": "Finance",
+        "badge": "BUSINESS",
+        "style_prefix": "Modern executive documentary visual, sleek glass office and urban twilight cinematography, high contrast blue and warm gold highlights, no text, no watermark",
+    },
+    "custom": {
+        "label": "Custom (Any Niche)",
+        "niche": "",
+        "category": "Uncategorized",
+        "badge": "FEATURED",
+        "style_prefix": "",
+    },
+}
+
+
+def get_active_preset(cfg: dict[str, Any]) -> dict[str, str]:
+    key = str(cfg.get("video_preset", "ai_tech")).strip().lower()
+    preset = dict(VIDEO_PRESETS.get(key, VIDEO_PRESETS["ai_tech"]))
+    if cfg.get("badge_label"):
+        preset["badge"] = str(cfg["badge_label"]).strip()
+    if cfg.get("niche") and key == "custom":
+        preset["niche"] = str(cfg["niche"]).strip()
+    if cfg.get("style_prefix") and key == "custom":
+        preset["style_prefix"] = str(cfg["style_prefix"]).strip()
+    return preset
 
 VOICE_ENGINE_OPTIONS = [
     ("Edge-TTS (Online, Default)", "edge-tts"),
@@ -124,6 +197,32 @@ def ensure_dirs() -> None:
         (WAREHOUSE_DIR / cat).mkdir(parents=True, exist_ok=True)
 
 
+SECRET_KEYS = ("gemini_api_key", "pexels_api_key")
+LOCAL_CONFIG_PATH = CONFIG_PATH.with_name("config.local.json")
+ENV_PATH = CONFIG_PATH.with_name(".env")
+
+
+def _read_env_secrets() -> dict[str, str]:
+    out: dict[str, str] = {}
+    if not ENV_PATH.exists():
+        return out
+    try:
+        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip().upper()
+            v = v.strip().strip('"').strip("'")
+            if k == "GEMINI_API_KEY" and v:
+                out["gemini_api_key"] = v
+            elif k == "PEXELS_API_KEY" and v:
+                out["pexels_api_key"] = v
+    except Exception:
+        pass
+    return out
+
+
 def load_config() -> dict[str, Any]:
     ensure_dirs()
     cfg = dict(DEFAULT_CONFIG)
@@ -134,12 +233,40 @@ def load_config() -> dict[str, Any]:
                 cfg.update(loaded)
         except Exception:
             pass
+    # Layer gitignored local secrets (config.local.json, then .env)
+    if LOCAL_CONFIG_PATH.exists():
+        try:
+            local = json.loads(LOCAL_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(local, dict):
+                cfg.update(local)
+        except Exception:
+            pass
+    cfg.update(_read_env_secrets())
     return cfg
 
 
 def save_config(cfg: dict[str, Any]) -> None:
     ensure_dirs()
-    CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    public_cfg = dict(cfg)
+    local_cfg: dict[str, Any] = {}
+    if LOCAL_CONFIG_PATH.exists():
+        try:
+            existing = json.loads(LOCAL_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(existing, dict):
+                local_cfg.update(existing)
+        except Exception:
+            pass
+    for key in SECRET_KEYS:
+        if key in public_cfg:
+            val = str(public_cfg.get(key, "")).strip()
+            if val:
+                local_cfg[key] = val
+            else:
+                local_cfg.pop(key, None)
+            public_cfg[key] = ""
+    CONFIG_PATH.write_text(json.dumps(public_cfg, indent=2), encoding="utf-8")
+    if local_cfg:
+        LOCAL_CONFIG_PATH.write_text(json.dumps(local_cfg, indent=2), encoding="utf-8")
 
 
 def find_binary(name: str) -> str:

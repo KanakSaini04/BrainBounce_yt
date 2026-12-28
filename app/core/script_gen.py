@@ -19,42 +19,101 @@ def _clean_sentence(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def _extract_headline(text: str, topic: str, idx: int) -> str:
-    """Return a clean, readable short headline without ugly mid-sentence '...'."""
-    # Prefer the first short sentence or clause
-    first_sent = re.split(r"(?<=[.!?])\s+", _clean_sentence(text))[0]
-    first_sent = first_sent.strip().rstrip(".")
-    # Split on natural clause separators if sentence is long
-    clauses = re.split(r"[:;—–]\s*", first_sent)
-    candidate = clauses[0].strip() if len(clauses[0].split()) >= 4 else first_sent
-    words = candidate.split()
-    if len(words) <= 10:
-        return candidate.rstrip(",;")
-    # If still long, split on comma if first clause makes sense
-    comma_parts = [p.strip() for p in candidate.split(",") if p.strip()]
-    if len(comma_parts) > 1 and 4 <= len(comma_parts[0].split()) <= 10:
-        return comma_parts[0]
-    # Take up to 10 words cleanly without trailing stopwords or '...'
-    short = words[:10]
-    trailing_stop = {"a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "at", "with", "that", "as", "is", "are", "was", "were", "by", "from", "into"}
-    while len(short) > 4 and short[-1].lower().rstrip(",;:") in trailing_stop:
+_DANGLING_TAIL = {
+    "a", "an", "the", "of", "to", "in", "on", "for", "and", "or", "at", "with",
+    "that", "as", "is", "are", "was", "were", "by", "from", "into", "if", "so",
+    "you", "we", "they", "it", "this", "these", "those", "its", "their", "your",
+    "our", "my", "who", "which", "whose", "where", "when", "while", "because",
+    "but", "yet", "nor", "than", "then", "also", "only", "just", "very", "more",
+    "less", "such", "both", "even", "still", "will", "would", "could", "should",
+    "can", "may", "might", "must", "not", "no", "make", "have", "has", "had",
+    "been", "being", "about", "over", "under", "between", "through", "toward",
+    "towards", "including", "like", "near", "around", "before", "after",
+}
+
+
+def _sentences(text: str) -> list[str]:
+    return [s.strip() for s in re.split(r"(?<=[.!?])\s+", _clean_sentence(text)) if s.strip()]
+
+
+def _trim_complete_words(words: list[str], max_words: int, add_period: bool = False) -> str:
+    """Trim to max_words without leaving dangling stopwords or fake periods mid-phrase."""
+    if len(words) <= max_words:
+        out = " ".join(words).rstrip(",;:")
+        return out
+    short = words[:max_words]
+    while len(short) > 4 and short[-1].lower().rstrip(",;:.!?") in _DANGLING_TAIL:
         short.pop()
-    return " ".join(short).rstrip(",;:")
+    out = " ".join(short).rstrip(",;:-—–")
+    if add_period and out and out[-1] not in ".!?":
+        out += "."
+    return out
+
+
+def _sentence_for_span(text: str, start_idx: int) -> str:
+    """Return the specific sentence in text that contains character index start_idx."""
+    cleaned = _clean_sentence(text)
+    pos = 0
+    for s in _sentences(cleaned):
+        end = pos + len(s)
+        found = cleaned.find(s, pos)
+        if found != -1 and found <= start_idx <= found + len(s):
+            return s
+        pos = max(end, pos + 1)
+    return _sentences(cleaned)[0] if _sentences(cleaned) else cleaned
+
+
+def _extract_headline(text: str, topic: str, idx: int) -> str:
+    """Return a clean, readable complete headline without ugly mid-sentence cuts."""
+    sents = _sentences(text)
+    if not sents:
+        return topic
+    first_sent = sents[0].strip().rstrip(".")
+    # Split on natural hard clause breaks first
+    clauses = re.split(r"[:;—–]\s*", first_sent)
+    candidate = clauses[0].strip() if 4 <= len(clauses[0].split()) <= 14 else first_sent
+    words = candidate.split()
+    if len(words) <= 12:
+        return candidate.rstrip(",;:")
+    # Prefer a complete comma clause if it reads well on its own
+    comma_parts = [p.strip() for p in candidate.split(",") if p.strip()]
+    if len(comma_parts) > 1 and 5 <= len(comma_parts[0].split()) <= 12:
+        if comma_parts[0].split()[-1].lower() not in _DANGLING_TAIL:
+            return comma_parts[0]
+    # Otherwise trim cleanly at <= 12 words without dangling tail words
+    return _trim_complete_words(words, 12, add_period=False)
 
 
 def _extract_body_line(text: str, headline: str) -> str:
-    """Extract a concise supporting sentence/phrase for editorial cards."""
-    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", _clean_sentence(text)) if s.strip()]
-    if len(sents) >= 2:
-        cand = sents[1]
-    else:
-        cand = sents[0] if sents else ""
-    if cand.lower().rstrip(".") == headline.lower().rstrip("."):
+    """Extract a complete, non-repeating supporting sentence for editorial cards."""
+    sents = _sentences(text)
+    h_norm = headline.lower().rstrip(".!?")
+    cand = ""
+    # Prefer the second full sentence if available and not identical to headline
+    for s in sents[1:]:
+        if s.lower().rstrip(".!?") != h_norm:
+            cand = s
+            break
+    if not cand and sents:
+        first = sents[0]
+        # If headline is only a prefix of sentence 1, use the remainder after headline
+        if first.lower().startswith(h_norm) and len(first) > len(headline) + 12:
+            rem = first[len(headline):].lstrip(" ,:;—–-")
+            if rem:
+                cand = rem[0].upper() + rem[1:]
+        elif first.lower().rstrip(".!?") != h_norm:
+            cand = first
+    if not cand:
         return ""
     words = cand.split()
-    if len(words) > 20:
-        cand = " ".join(words[:20]).rstrip(",;:") + "."
-    return cand
+    if len(words) <= 28:
+        return cand
+    # Prefer first complete comma/semicolon clause under 28 words
+    clauses = [c.strip() for c in re.split(r"[;—–]\s*", cand) if c.strip()]
+    if len(clauses) > 1 and 6 <= len(clauses[0].split()) <= 28:
+        c0 = clauses[0].rstrip(",;:")
+        return c0 + ("." if c0[-1] not in ".!?" else "")
+    return _trim_complete_words(words, 24, add_period=False) + "…"
 
 
 def _format_number_short(num_str: str, unit: str) -> str:
@@ -71,42 +130,47 @@ def _format_number_short(num_str: str, unit: str) -> str:
 
 
 def _extract_real_metric(text: str) -> tuple[str, str] | None:
-    """Extract a REAL numeric metric from text (currency, trillions/billions, percent). Returns (display, context) or None."""
-    # 1. Currency + scale: "$1.8 trillion" or "1.8 trillion dollars" or "$330"
+    """Extract a REAL numeric metric from text and the exact sentence containing it."""
+    cleaned = _clean_sentence(text)
+
+    # 1. Currency + scale: "$1.8 trillion" or "$330"
     m = re.search(
         r"(?:\$|£)\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(trillion|billion|million|T|B|M)?\b",
-        text,
+        cleaned,
         re.I,
     )
     if m:
         sym = "$" if "$" in m.group(0) else "£"
         val = m.group(1)
         unit = m.group(2) or ""
-        return (f"{sym}{_format_number_short(val, unit)}", _extract_headline(text, "", 0))
+        sub = _sentence_for_span(cleaned, m.start())
+        return (f"{sym}{_format_number_short(val, unit)}", _trim_complete_words(sub.split(), 18, add_period=False))
 
     m = re.search(
         r"\b(\d+(?:\.\d+)?)\s*(trillion|billion|million)\s*(?:dollars|pounds|euros)?\b",
-        text,
+        cleaned,
         re.I,
     )
     if m:
         val = m.group(1)
         unit = m.group(2)
         sym = "£" if "pound" in m.group(0).lower() else "$"
-        return (f"{sym}{_format_number_short(val, unit)}", _extract_headline(text, "", 0))
+        sub = _sentence_for_span(cleaned, m.start())
+        return (f"{sym}{_format_number_short(val, unit)}", _trim_complete_words(sub.split(), 18, add_period=False))
 
     # 2. Percentages: "14 percent" or "20%"
-    m = re.search(r"\b(\d+(?:\.\d+)?)\s*(%|percent)\b", text, re.I)
+    m = re.search(r"\b(\d+(?:\.\d+)?)\s*(%|percent)\b", cleaned, re.I)
     if m:
         val = m.group(1)
-        # Check if sentence mentions growth/up/lift/surge
-        prefix = "+" if re.search(r"\b(up|grew|grown|surged|lifted|gain|gains|rose|rising|climb)\b", text, re.I) else ""
-        return (f"{prefix}{val}%", _extract_headline(text, "", 0))
+        sub = _sentence_for_span(cleaned, m.start())
+        prefix = "+" if re.search(r"\b(up|grew|grown|surged|lifted|gain|gains|rose|rising|climb)\b", sub, re.I) else ""
+        return (f"{prefix}{val}%", _trim_complete_words(sub.split(), 18, add_period=False))
 
     # 3. Large index numbers like "7,300" (ignore years 2020-2035)
-    m = re.search(r"\b(\d{1,3}(?:,\d{3})+)\b", text)
+    m = re.search(r"\b(\d{1,3}(?:,\d{3})+)\b", cleaned)
     if m:
-        return (m.group(1), _extract_headline(text, "", 0))
+        sub = _sentence_for_span(cleaned, m.start())
+        return (m.group(1), _trim_complete_words(sub.split(), 18, add_period=False))
 
     return None
 
@@ -118,14 +182,12 @@ def _extract_real_chart(text: str) -> dict[str, Any] | None:
     if len(t_matches) >= 2:
         vals = [float(v) for v, _ in t_matches[:3]]
         unit = "T" if "t" in t_matches[0][1].lower() else "B"
-        # Use explicit year labels if present, else clean labels
         years = re.findall(r"\b(202[4-9])\b", text)
         if len(years) >= len(vals):
             labels = years[: len(vals)]
         else:
             labels = [f"Point {k+1}" for k in range(len(vals))]
         if len(vals) == 2 and "from" in text.lower() and vals[0] > vals[1]:
-            # Reorder chronological: lower earlier value -> higher later value
             vals = [vals[1], vals[0]]
             if len(years) >= 2:
                 labels = sorted(years[:2])
@@ -152,14 +214,19 @@ def _extract_real_chart(text: str) -> dict[str, Any] | None:
             "chart_suffix": "%",
         }
 
-    # Case C: Index levels ("7,300 ... 6,000 ... 6,500")
+    # Case C: Index levels ("7,300 ... 6,000 ... 6,500" or "dip to 6,000, recovering toward 6,500")
     i_matches = re.findall(r"\b(\d{1,3}(?:,\d{3})+)\b", text)
     if len(i_matches) >= 2:
         vals = [float(v.replace(",", "")) for v in i_matches[:3]]
-        if len(vals) == 3 and "dip" in text.lower():
+        low_txt = text.lower()
+        if len(vals) == 3 and any(w in low_txt for w in ("dip", "downside", "low", "drop")):
             labels = ["Start 2027", "Downside Dip", "Year-End"]
+        elif len(vals) == 2 and any(w in low_txt for w in ("dip", "downside", "low", "drop")):
+            labels = ["Downside Dip", "Year-End Recovery"]
+        elif len(vals) == 2 and "from" in low_txt and "to" in low_txt:
+            labels = ["From", "To"]
         elif len(vals) == 2:
-            labels = ["Current", "Target"]
+            labels = ["Level 1", "Level 2"]
         else:
             labels = [f"Level {k+1}" for k in range(len(vals))]
         return {
