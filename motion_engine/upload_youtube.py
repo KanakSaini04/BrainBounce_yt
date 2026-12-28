@@ -1,4 +1,4 @@
-"""
+r"""
 Local YouTube Data API v3 Shorts Uploader for BrainBounce_yt (@BrainBounce_yt).
 
 Uses:
