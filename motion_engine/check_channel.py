@@ -5,8 +5,8 @@ Lists channel stats (subscribers, total views, video count) and recent videos
 (including Private / Unlisted / Public) with views, likes, comments, and status.
 
 Uses:
-  C:\Users\kanak\Music\BrainBounce_yt\secrets\youtube_client_secret.json
-  C:\Users\kanak\Music\BrainBounce_yt\secrets\token.json
+  secrets\youtube_client_secret.json
+  secrets\token.json
 
 Usage:
   python check_channel.py

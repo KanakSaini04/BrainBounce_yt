@@ -44,8 +44,16 @@ interface WallSegment {
 }
 
 const DATA = physicsData as {
-  mode?: 'grow' | 'multiply' | 'rings' | 'shatter';
+  mode?:
+    | 'grow'
+    | 'multiply'
+    | 'rings'
+    | 'shatter'
+    | 'infinity_rings'
+    | 'shrink_ring'
+    | 'twin_rings';
   arenaRadius: number;
+  arenaRadii?: number[];
   escapeFrame: number;
   hookTop: string;
   hookSub: string;
@@ -65,15 +73,12 @@ const WALLS = DATA.walls ?? [];
 const BOUNCES = DATA.bounces;
 const PARTICLES = DATA.particles;
 const ARENA_R = DATA.arenaRadius;
+const ARENA_RADII = DATA.arenaRadii ?? [];
 const ESCAPE_FRAME = DATA.escapeFrame;
 const HOOK_TOP = DATA.hookTop;
 const HOOK_SUB = DATA.hookSub;
 
-function polarToArc(
-  r: number,
-  startDeg: number,
-  endDeg: number
-): string {
+function polarToArc(r: number, startDeg: number, endDeg: number): string {
   const s = (startDeg * Math.PI) / 180;
   const e = (endDeg * Math.PI) / 180;
   const x1 = r * Math.cos(s);
@@ -90,6 +95,7 @@ export const PhysicsOnlyShort: React.FC = () => {
 
   const pIdx = Math.min(FRAMES.length - 1, frame);
   const curBall = FRAMES[pIdx];
+  const curArenaR = ARENA_RADII[pIdx] ?? ARENA_R;
   const isEscaped = frame >= ESCAPE_FRAME;
 
   const trailStart = Math.max(0, pIdx - 20);
@@ -114,35 +120,43 @@ export const PhysicsOnlyShort: React.FC = () => {
     : frame > ESCAPE_FRAME - 45
     ? 22 + ((frame - (ESCAPE_FRAME - 45)) / 45) * 40
     : 18;
-  const circumference = 2 * Math.PI * ARENA_R;
+  const circumference = 2 * Math.PI * curArenaR;
   const gapLen = (gapAngleDeg / 360) * circumference;
   const dashLen = circumference - gapLen;
 
-  // Live active balls count for multiply mode
+  // Live active balls count for multiply / twin_rings mode
   const activeExtra = EXTRA_BALLS.map((arr) =>
     arr[Math.min(arr.length - 1, frame)]
   ).filter((b) => b && b.r > 0);
   const activeBallCount = 1 + activeExtra.length;
 
-  // Remaining rings / walls
   const ringsLeft = RINGS.filter((rg) => frame < rg.breakFrame).length;
+  const ringsBroken = RINGS.filter((rg) => frame >= rg.breakFrame).length;
   const wallsLeft = WALLS.filter((w) => frame < w.breakFrame).length;
 
   const progress = Math.min(1, frame / Math.max(1, durationInFrames - 1));
 
   const rightLabel =
-    MODE === 'multiply'
+    MODE === 'multiply' || MODE === 'twin_rings'
       ? 'BALLS'
       : MODE === 'rings'
       ? 'RINGS LEFT'
+      : MODE === 'infinity_rings'
+      ? 'BROKEN'
+      : MODE === 'shrink_ring'
+      ? 'RING SIZE'
       : MODE === 'shatter'
       ? 'WALLS LEFT'
       : 'BALL SIZE';
   const rightValue =
-    MODE === 'multiply'
+    MODE === 'multiply' || MODE === 'twin_rings'
       ? `${activeBallCount}`
       : MODE === 'rings'
       ? `${ringsLeft}`
+      : MODE === 'infinity_rings'
+      ? `${ringsBroken}`
+      : MODE === 'shrink_ring'
+      ? `${Math.round(curArenaR)}px`
       : MODE === 'shatter'
       ? `${wallsLeft}`
       : `${Math.round(curBall.r)}px`;
@@ -239,23 +253,30 @@ export const PhysicsOnlyShort: React.FC = () => {
             />
           ))}
 
-          {/* Mode: Concentric Rings */}
-          {MODE === 'rings' &&
+          {/* Mode: Concentric / Infinity / Twin Rings */}
+          {(MODE === 'rings' ||
+            MODE === 'infinity_rings' ||
+            MODE === 'twin_rings') &&
             RINGS.map((rg, idx) => {
               if (frame >= rg.breakFrame) return null;
-              const c = 2 * Math.PI * rg.radius;
-              const gLen = (32 / 360) * c;
+              const drawR =
+                MODE === 'infinity_rings'
+                  ? Math.max(95, rg.radius - frame * 0.14)
+                  : rg.radius;
+              if (drawR > 435) return null;
+              const c = 2 * Math.PI * drawR;
+              const gLen = (30 / 360) * c;
               const dLen = c - gLen;
-              const rot = (frame * rg.speedDeg + idx * 60) % 360;
+              const rot = (frame * rg.speedDeg + idx * 45) % 360;
               return (
                 <circle
                   key={`rg-${idx}`}
                   cx={0}
                   cy={0}
-                  r={rg.radius}
+                  r={drawR}
                   fill="none"
                   stroke={rg.color}
-                  strokeWidth={12}
+                  strokeWidth={11}
                   strokeDasharray={`${dLen} ${gLen}`}
                   strokeLinecap="round"
                   transform={`rotate(${rot})`}
@@ -279,12 +300,14 @@ export const PhysicsOnlyShort: React.FC = () => {
               );
             })}
 
-          {/* Default / Grow / Multiply outer ring */}
-          {(MODE === 'grow' || MODE === 'multiply') && (
+          {/* Default / Grow / Multiply / Shrink Ring outer ring */}
+          {(MODE === 'grow' ||
+            MODE === 'multiply' ||
+            MODE === 'shrink_ring') && (
             <circle
               cx={0}
               cy={0}
-              r={ARENA_R}
+              r={curArenaR}
               fill="none"
               stroke={
                 isEscaped
@@ -338,7 +361,7 @@ export const PhysicsOnlyShort: React.FC = () => {
             );
           })}
 
-          {/* Extra balls (multiply mode) */}
+          {/* Extra balls (multiply / twin_rings modes) */}
           {activeExtra.map((eb, idx) => (
             <circle key={`eb-${idx}`} cx={eb.x} cy={eb.y} r={eb.r} fill={eb.color} />
           ))}

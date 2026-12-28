@@ -8,9 +8,9 @@ Supports:
   - Privacy (private / unlisted / public) & Scheduling (--publish-at ISO-8601 UTC)
 
 Uses:
-  C:\Users\kanak\Music\BrainBounce_yt\secrets\youtube_client_secret.json
+  secrets\youtube_client_secret.json
 Saves one-time OAuth token to:
-  C:\Users\kanak\Music\BrainBounce_yt\secrets\token.json
+  secrets\token.json
 
 Usage:
   python upload_youtube.py --video out\2026-12-28\quiz_short.mp4 --privacy private

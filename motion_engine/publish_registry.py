@@ -7,7 +7,7 @@ Blocks duplicate uploads by checking:
   3. Subtitle / content fingerprint (catches re-rendered identical scripts)
 
 Stores record in:
-  C:\Users\kanak\Music\BrainBounce_yt\motion_engine\out\published_log.json
+  motion_engine\out\published_log.json
 
 Usage:
   python publish_registry.py             # list all published videos

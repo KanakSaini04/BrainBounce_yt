@@ -771,6 +771,21 @@ PHYSICS_MODE_HOOKS = {
         "Wait for the final breach...",
         "Every Bounce Shatters The Wall!",
     ),
+    "infinity_rings": (
+        "INFINITE Rings!\nHow many can it break?",
+        "They never stop coming...",
+        "Ball vs INFINITE Rings! (How Many Break?)",
+    ),
+    "shrink_ring": (
+        "The ring SHRINKS\nevery single second",
+        "Can it survive?",
+        "Bouncing Ball vs SHRINKING Ring!",
+    ),
+    "twin_rings": (
+        "2 Balls vs 5\nSpinning Rings",
+        "Which ball breaks free first?",
+        "2 Balls vs 5 Spinning Rings!",
+    ),
 }
 
 
@@ -781,8 +796,9 @@ def build_physics_only(
     log["physics_seeds"].append(seed)
     rng = random.Random(seed)
 
+    all_modes = ["grow", "multiply", "rings", "shatter", "infinity_rings", "shrink_ring", "twin_rings"]
     if physics_mode == "random":
-        mode = rng.choice(["grow", "multiply", "rings", "shatter"])
+        mode = rng.choice(all_modes)
     else:
         mode = physics_mode
 
@@ -797,14 +813,14 @@ def build_physics_only(
     substeps = 8
     dt = (1.0 / FPS) / substeps
     x = rng.uniform(-60.0, 60.0)
-    y = -110.0 if mode != "rings" else 0.0
+    y = -110.0 if mode not in ("rings", "infinity_rings", "twin_rings") else 0.0
     vx = rng.choice([-1.0, 1.0]) * rng.uniform(320.0, 420.0)
     vy = rng.uniform(60.0, 160.0)
     gravity = 760.0
     speed_boost = 1.02 if mode == "grow" else 1.012
     color_idx = 0
 
-    # Concentric rings setup (4 nested rings)
+    # Concentric / Infinity / Twin rings setup
     rings_meta: list[dict[str, Any]] = []
     active_ring_idx = 0
     if mode == "rings":
@@ -817,6 +833,23 @@ def build_physics_only(
                 "breakFrame": int((6.5 * (i + 1)) * FPS),
                 "speedDeg": ring_speeds[i],
                 "color": ring_colors[i],
+            })
+    elif mode == "infinity_rings":
+        for i in range(10):
+            rings_meta.append({
+                "radius": 165.0 + i * 52.0,
+                "breakFrame": int((2.6 * (i + 1)) * FPS),
+                "speedDeg": 1.9 if i % 2 == 0 else -1.6,
+                "color": FLAT_BALL_COLORS[i % len(FLAT_BALL_COLORS)],
+            })
+    elif mode == "twin_rings":
+        ring_radii = [165.0, 225.0, 285.0, 345.0, 405.0]
+        for i, rr in enumerate(ring_radii):
+            rings_meta.append({
+                "radius": rr,
+                "breakFrame": int((5.2 * (i + 1)) * FPS),
+                "speedDeg": 2.1 if i % 2 == 0 else -1.8,
+                "color": FLAT_BALL_COLORS[i % len(FLAT_BALL_COLORS)],
             })
 
     # Shatter walls setup (16 arc segments)
@@ -833,10 +866,22 @@ def build_physics_only(
                 "color": FLAT_BALL_COLORS[i % len(FLAT_BALL_COLORS)],
             })
 
-    # Extra balls for multiply mode
+    # Extra balls for multiply / twin_rings mode
     extra_states: list[dict[str, Any]] = []
     extra_tracks: list[list[dict[str, Any]]] = []
     MAX_EXTRA = 15
+    if mode == "twin_rings":
+        extra_states.append({
+            "x": -x,
+            "y": -20.0,
+            "vx": -vx,
+            "vy": vy * 0.85,
+            "r": 18.0,
+            "color": "#3B82F6",
+            "spawnFrame": 0,
+        })
+        extra_tracks.append([])
+    arena_radii: list[float] = []
 
     frames = []
     bounces = []
@@ -859,13 +904,17 @@ def build_physics_only(
             })
 
     for f in range(TOTAL_FRAMES):
-        # Concentric ring break trigger
-        if mode == "rings":
+        # Concentric / Infinity / Twin ring break trigger
+        if mode in ("rings", "infinity_rings", "twin_rings"):
             while (
                 active_ring_idx < len(rings_meta)
                 and f >= rings_meta[active_ring_idx]["breakFrame"]
             ):
-                rr = rings_meta[active_ring_idx]["radius"]
+                rr = (
+                    max(95.0, rings_meta[active_ring_idx]["radius"] - f * 0.14)
+                    if mode == "infinity_rings"
+                    else rings_meta[active_ring_idx]["radius"]
+                )
                 rc = rings_meta[active_ring_idx]["color"]
                 for k in range(18):
                     ang = (2.0 * math.pi * k) / 18.0
@@ -879,11 +928,15 @@ def build_physics_only(
             vy = math.sin(angle) * 760.0 - 150.0
             spawn_burst(f, x, y, 42)
 
-        cur_arena_r = (
-            rings_meta[active_ring_idx]["radius"]
-            if (mode == "rings" and active_ring_idx < len(rings_meta))
-            else arena_r
-        )
+        if mode == "shrink_ring":
+            cur_arena_r = max(135.0, arena_r - (f / max(1, escape_frame)) * 255.0)
+        elif mode == "infinity_rings" and active_ring_idx < len(rings_meta):
+            cur_arena_r = max(95.0, rings_meta[active_ring_idx]["radius"] - f * 0.14)
+        elif mode in ("rings", "twin_rings") and active_ring_idx < len(rings_meta):
+            cur_arena_r = rings_meta[active_ring_idx]["radius"]
+        else:
+            cur_arena_r = arena_r
+        arena_radii.append(round(cur_arena_r, 1))
 
         for _ in range(substeps):
             vy += gravity * dt
@@ -984,6 +1037,7 @@ def build_physics_only(
         json.dumps({
             "mode": mode,
             "arenaRadius": arena_r,
+            "arenaRadii": arena_radii,
             "escapeFrame": escape_frame,
             "hookTop": hook_top,
             "hookSub": hook_sub,
@@ -1219,7 +1273,7 @@ def render_and_mux(comp_id: str, audio_wav: Path, out_mp4: Path) -> None:
 
     subprocess.run(
         [
-            "ffmpeg", "-y",
+            "ffmpeg", "-nostdin", "-y",
             "-i", str(tmp_video),
             "-i", str(audio_wav),
             "-map", "0:v:0",
@@ -1227,7 +1281,9 @@ def render_and_mux(comp_id: str, audio_wav: Path, out_mp4: Path) -> None:
             "-c:v", "copy",
             "-c:a", "aac",
             "-b:a", "192k",
-            "-shortest",
+            "-ar", "48000",
+            "-ac", "2",
+            "-t", str(DURATION_S),
             str(out_mp4),
         ],
         check=True,
@@ -1244,7 +1300,16 @@ def main() -> None:
     )
     parser.add_argument(
         "--physics-mode",
-        choices=["random", "grow", "multiply", "rings", "shatter"],
+        choices=[
+            "random",
+            "grow",
+            "multiply",
+            "rings",
+            "shatter",
+            "infinity_rings",
+            "shrink_ring",
+            "twin_rings",
+        ],
         default="random",
     )
     args = parser.parse_args()
