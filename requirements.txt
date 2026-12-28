@@ -1,9 +1,9 @@
-customtkinter>=5.2.2
-edge-tts>=6.1.12
+# Core offline pipeline
 kokoro-onnx>=0.7.0
 onnxruntime>=1.20.0
-soundfile>=0.12.1
-Pillow>=10.4.0
-matplotlib>=3.9.0
-requests>=2.32.0
 numpy>=1.26.4
+soundfile>=0.12.1
+
+# YouTube Data API v3 Shorts uploader
+google-api-python-client>=2.100.0
+google-auth-oauthlib>=1.2.0

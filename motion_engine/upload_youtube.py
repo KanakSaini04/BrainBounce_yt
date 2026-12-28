@@ -2,9 +2,9 @@ r"""
 Local YouTube Data API v3 Shorts Uploader for BrainBounce_yt (@BrainBounce_yt).
 
 Uses:
-  C:\Users\kanak\Music\AiVideo\secrets\youtube_client_secret.json
+  C:\Users\kanak\Music\BrainBounce_yt\secrets\youtube_client_secret.json
 Saves one-time OAuth token to:
-  C:\Users\kanak\Music\AiVideo\secrets\token.json
+  C:\Users\kanak\Music\BrainBounce_yt\secrets\token.json
 
 Usage:
   python upload_youtube.py --video out\2026-12-28\quiz_short.mp4 --meta out\2026-12-28\quiz_short.txt --privacy private

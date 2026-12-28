@@ -1,61 +1,78 @@
-# BrainBounce_yt — Offline YouTube Shorts Pipeline
+# BrainBounce_yt (`@BrainBounce_yt`)
 
-**100% free · 100% offline · 0 APIs · Unlimited local renders**
+**100% free · 100% offline · 0 paid APIs · Up to 3 YouTube Shorts/day**
 
-Builds vertical `1080×1920` (9:16, 30 fps, 30s) YouTube Shorts with local **Remotion** rendering, **Kokoro-82M** offline US voiceover, procedural marimba/pop/tick/ding audio, and ready-to-upload `.txt` metadata (title, description, tags, pinned comment).
+Automated local YouTube Shorts factory built with **Remotion**, **Kokoro-82M** offline US voiceover, procedural marimba/SFX audio, and a **YouTube Data API v3** uploader.
 
-## Active Formats
+---
 
-1. **`QuizOnlyShort`** (`quiz_short.mp4`) — Quiz Blitz style flat solid blue/red/white/yellow 3-round quiz (Easy → Medium → Hard) with offline voiceover.
-2. **`PhysicsOnlyShort`** (`physics_short.mp4`) — Pure black RoBounce/ViralBalls style growing bouncing ball with geometric bounce lines, ascending pentatonic marimba notes, and escape burst.
-3. **`QuizPhysicsShort`** (`combined_short` / `out\quiz_physics_short.mp4`) — Both combined in one Short (Quiz Blitz cards on top, bouncing ball arena below).
+## Active Formats (`1080×1920`, 9:16, 30 fps, 30s)
 
-## Quick Run
+| Format | Composition ID | Output | Visual Style |
+|---|---|---|---|
+| **Quiz Short** | `QuizOnlyShort` | `quiz_short.mp4` | Flat Quiz Blitz blue (`#0057E7`), red header (`#E60023`), white cards, yellow accents, green reveal |
+| **Physics Short** | `PhysicsOnlyShort` | `physics_short.mp4` | Pure solid black (`#000000`), crisp white rotating ring, growing ball, bounce lines, marimba chimes |
+| **Combined Short** | `QuizPhysicsShort` | `quiz_physics_short.mp4` | Quiz Blitz cards on top + bouncing ball physics arena below |
+
+---
+
+## Quick Start
 
 From `C:\Users\kanak\Music\BrainBounce_yt`:
 
 ```powershell
-# Build BOTH separate Shorts (saves to motion_engine\out\YYYY-MM-DD\)
+# 1. Build both separate Shorts + upload metadata (.txt)
 .\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only both
 
-# Build only Quiz Short
+# Build only one format:
 .\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only quiz
-
-# Build only Physics Short
 .\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only physics
+
+# 2. Upload a Short to BrainBounce_yt (default: private)
+.\.venv\Scripts\python.exe motion_engine\upload_youtube.py `
+  --video motion_engine\out\2026-12-28\quiz_short.mp4 `
+  --privacy private
 ```
 
-Each output folder contains:
-- `quiz_short.mp4` + `quiz_short.txt`
-- `physics_short.mp4` + `physics_short.txt`
+---
 
-Used questions and physics seeds are logged in `motion_engine\out\used_log.json` so daily videos do not repeat.
+## Documentation Index
 
-## Folder Map
+| Document | Contents |
+|---|---|
+| [docs/PRD.md](docs/PRD.md) | Vision, target audience, formats, success metrics, non-goals, roadmap |
+| [docs/SRS.md](docs/SRS.md) | Functional & non-functional requirements, I/O specs, error handling |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline diagram, module responsibilities, audio & physics engine design |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Locked colors, typography, layout safe zones, anti-AI-slop rules |
+| [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) | Daily 3-Shorts build/upload routine, OAuth security, known gotchas |
+| [docs/CONTENT_PLAYBOOK.md](docs/CONTENT_PLAYBOOK.md) | Hook rules, question-bank schema, metadata format, weekly rotation |
+| [docs/LICENSES.md](docs/LICENSES.md) | Verified licenses for Remotion, Kokoro-82M, FFmpeg, procedural audio |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Milestone and release history |
+
+---
+
+## Repository Layout
 
 ```text
 BrainBounce_yt/
-├── 1_Voice_Engine/models/      # Local Kokoro-82M FP16 ONNX model + voices
-├── library/music/              # Local ambient background pad (.wav)
+├── 1_Voice_Engine/models/       # Local Kokoro-82M FP16 ONNX + voices (gitignored)
+├── library/music/               # Local ambient bed (.wav)
 ├── motion_engine/
-│   ├── build_daily_batch.py    # Daily offline builder (Quiz + Physics + metadata)
-│   ├── generate_quiz_physics.py# Combined Quiz + Physics generator
+│   ├── build_daily_batch.py     # Offline generator for QuizOnlyShort & PhysicsOnlyShort
+│   ├── generate_quiz_physics.py # Offline generator for combined QuizPhysicsShort
+│   ├── upload_youtube.py        # YouTube Data API v3 uploader
+│   ├── package.json             # Remotion scripts & deps
 │   ├── src/
-│   │   ├── Root.tsx            # Registers the 3 active compositions
-│   │   ├── QuizOnlyShort.tsx   # Flat Quiz Blitz Short
-│   │   ├── PhysicsOnlyShort.tsx# Pure black bouncing ball Short
-│   │   ├── QuizPhysicsShort.tsx# Combined Quiz + Physics Short
-│   │   └── *Data.json          # Precomputed frames, bounces, questions
-│   └── out/
-│       ├── YYYY-MM-DD/         # Daily rendered MP4s + upload metadata (.txt)
-│       ├── quiz_physics_short.mp4
-│       └── used_log.json       # Tracks used questions & physics seeds
-├── docs/
-│   └── SYSTEM_DOC.md           # Full architecture, rules & daily workflow
-├── .venv/                      # Python 3.12 environment
+│   │   ├── Root.tsx             # Registers active compositions
+│   │   ├── QuizOnlyShort.tsx
+│   │   ├── PhysicsOnlyShort.tsx
+│   │   ├── QuizPhysicsShort.tsx
+│   │   └── *Data.json           # Precomputed simulation & quiz data
+│   └── out/                     # Daily rendered MP4s, .txt metadata, used_log.json (gitignored)
+├── secrets/                     # youtube_client_secret.json & token.json (gitignored)
+├── docs/                        # PRD, SRS, Architecture, Design System, Runbook, Playbook
+├── requirements.txt
 └── README.md
 ```
 
-## Full Documentation
-
-See [`docs/SYSTEM_DOC.md`](docs/SYSTEM_DOC.md) for licenses, daily 3-video upload workflow, adding new questions, and troubleshooting.
+> **Security:** Never commit or share `.env`, `secrets/youtube_client_secret.json`, or `secrets/token.json`.
