@@ -97,6 +97,32 @@ REFERENCES = [
         "make_it_ours": "Future v1.2 format: 6-color ball elimination race inside Remotion.",
     },
     {
+        "format": "quiz",
+        "name": "Monkey Quiz (Odd One Out)",
+        "handle": "@MonkeyQuiz",
+        "url": "https://www.youtube.com/watch?v=gkttVcST8CA",
+        "benchmark": "Find The Odd One Out · 4.1M views (Shorts genre 718K-15M)",
+        "steal_style": [
+            "Crisp timed spot-the-difference grid with 1 odd character/number.",
+            "Strong visual countdown + instant ring highlight on reveal.",
+            "Zero AI images needed — pure sharp typography & grid layout.",
+        ],
+        "make_it_ours": "30s Easy -> Medium -> Hard letter/number odd-one-out grids in flat Quiz Blitz colors.",
+    },
+    {
+        "format": "quiz",
+        "name": "quizblitzshorts (Who Has More / Vs)",
+        "handle": "@quizblitzshortss",
+        "url": "https://m.youtube.com/channel/UCzats2wIEAGbsNs-UjNjEqQ/videos",
+        "benchmark": "105 subs channel hitting 27K-37K views/Short on A-vs-B trivia",
+        "steal_style": [
+            "Two rivals, one question, 10 seconds — instant hook.",
+            "Simple comparison framing (Country A vs Country B, Bigger/More).",
+            "Fast score challenge driving comments ('Can you get 2/2?').",
+        ],
+        "make_it_ours": "Add fast A-vs-B trivia rounds with verified facts & zero fluff.",
+    },
+    {
         "format": "physics",
         "name": "TimoBingmann (Sorting Algorithms)",
         "handle": "Classic Code Visualization",
@@ -107,6 +133,19 @@ REFERENCES = [
             "Pure minimal dark canvas with zero clutter.",
         ],
         "make_it_ours": "Borrow pitch-escalation audio psychology for our bouncing ball chimes.",
+    },
+    {
+        "format": "physics",
+        "name": "Viral #bouncingball Escape / Multiply Genre",
+        "handle": "#bouncingball Shorts",
+        "url": "https://www.youtube.com/hashtag/bouncingball/shorts",
+        "benchmark": "Top Shorts hitting 1.1M-42M views",
+        "steal_style": [
+            "Escalating rules: Multiply x2 on bounce, Concentric Rings, Shatter Walls.",
+            "Instant action in frame 1 — zero intro pause.",
+            "Tuned musical melody on each wall impact.",
+        ],
+        "make_it_ours": "Build multi-mode PhysicsOnlyShort (grow / multiply / concentric rings) with tuned melodies.",
     },
 ]
 

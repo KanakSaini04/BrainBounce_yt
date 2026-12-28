@@ -1,0 +1,43 @@
+{
+  "rounds": [
+    {
+      "id": 1,
+      "level": "EASY",
+      "prompt": "Find the ODD Number!",
+      "rows": 5,
+      "cols": 5,
+      "common": "8",
+      "odd": "3",
+      "oddIndex": 17,
+      "startFrame": 0,
+      "countdownFrames": 210,
+      "revealFrames": 90
+    },
+    {
+      "id": 2,
+      "level": "MEDIUM",
+      "prompt": "Find the ODD Letter!",
+      "rows": 6,
+      "cols": 6,
+      "common": "O",
+      "odd": "Q",
+      "oddIndex": 11,
+      "startFrame": 300,
+      "countdownFrames": 210,
+      "revealFrames": 90
+    },
+    {
+      "id": 3,
+      "level": "HARD",
+      "prompt": "Find the ODD Number!",
+      "rows": 7,
+      "cols": 7,
+      "common": "9",
+      "odd": "6",
+      "oddIndex": 34,
+      "startFrame": 600,
+      "countdownFrames": 210,
+      "revealFrames": 90
+    }
+  ]
+}

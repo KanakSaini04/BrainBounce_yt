@@ -28,13 +28,61 @@ interface Particle {
   size: number;
 }
 
-const FRAMES = physicsData.frames as BallFrame[];
-const BOUNCES = physicsData.bounces as BounceEvent[];
-const PARTICLES = physicsData.particles as Particle[];
-const ARENA_R = physicsData.arenaRadius as number;
-const ESCAPE_FRAME = physicsData.escapeFrame as number;
-const HOOK_TOP = physicsData.hookTop as string;
-const HOOK_SUB = physicsData.hookSub as string;
+interface RingBreak {
+  radius: number;
+  breakFrame: number;
+  speedDeg: number;
+  color: string;
+}
+
+interface WallSegment {
+  id: number;
+  startDeg: number;
+  endDeg: number;
+  breakFrame: number;
+  color: string;
+}
+
+const DATA = physicsData as {
+  mode?: 'grow' | 'multiply' | 'rings' | 'shatter';
+  arenaRadius: number;
+  escapeFrame: number;
+  hookTop: string;
+  hookSub: string;
+  frames: BallFrame[];
+  extraBalls?: BallFrame[][];
+  rings?: RingBreak[];
+  walls?: WallSegment[];
+  bounces: BounceEvent[];
+  particles: Particle[];
+};
+
+const MODE = DATA.mode ?? 'grow';
+const FRAMES = DATA.frames;
+const EXTRA_BALLS = DATA.extraBalls ?? [];
+const RINGS = DATA.rings ?? [];
+const WALLS = DATA.walls ?? [];
+const BOUNCES = DATA.bounces;
+const PARTICLES = DATA.particles;
+const ARENA_R = DATA.arenaRadius;
+const ESCAPE_FRAME = DATA.escapeFrame;
+const HOOK_TOP = DATA.hookTop;
+const HOOK_SUB = DATA.hookSub;
+
+function polarToArc(
+  r: number,
+  startDeg: number,
+  endDeg: number
+): string {
+  const s = (startDeg * Math.PI) / 180;
+  const e = (endDeg * Math.PI) / 180;
+  const x1 = r * Math.cos(s);
+  const y1 = r * Math.sin(s);
+  const x2 = r * Math.cos(e);
+  const y2 = r * Math.sin(e);
+  const large = endDeg - startDeg > 180 ? 1 : 0;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
 
 export const PhysicsOnlyShort: React.FC = () => {
   const frame = useCurrentFrame();
@@ -44,7 +92,7 @@ export const PhysicsOnlyShort: React.FC = () => {
   const curBall = FRAMES[pIdx];
   const isEscaped = frame >= ESCAPE_FRAME;
 
-  const trailStart = Math.max(0, pIdx - 22);
+  const trailStart = Math.max(0, pIdx - 20);
   const trail = FRAMES.slice(trailStart, pIdx + 1);
 
   const pastBounces = BOUNCES.filter((b) => b.frame <= frame);
@@ -54,11 +102,11 @@ export const PhysicsOnlyShort: React.FC = () => {
   const ringFlash = sinceBounce < 6 ? 1 - sinceBounce / 6 : 0;
 
   const activeRipples = BOUNCES.filter(
-    (b) => frame >= b.frame && frame - b.frame < 18
+    (b) => frame >= b.frame && frame - b.frame < 16
   );
 
-  // Geometric bounce chords inside the circle (ViralBalls "Lines" + "Grow" feel!)
-  const recentLines = pastBounces.slice(-26);
+  // Geometric bounce chords inside the circle
+  const recentLines = MODE === 'grow' ? pastBounces.slice(-24) : [];
 
   const ringRotDeg = (frame * 1.15) % 360;
   const gapAngleDeg = isEscaped
@@ -70,7 +118,34 @@ export const PhysicsOnlyShort: React.FC = () => {
   const gapLen = (gapAngleDeg / 360) * circumference;
   const dashLen = circumference - gapLen;
 
+  // Live active balls count for multiply mode
+  const activeExtra = EXTRA_BALLS.map((arr) =>
+    arr[Math.min(arr.length - 1, frame)]
+  ).filter((b) => b && b.r > 0);
+  const activeBallCount = 1 + activeExtra.length;
+
+  // Remaining rings / walls
+  const ringsLeft = RINGS.filter((rg) => frame < rg.breakFrame).length;
+  const wallsLeft = WALLS.filter((w) => frame < w.breakFrame).length;
+
   const progress = Math.min(1, frame / Math.max(1, durationInFrames - 1));
+
+  const rightLabel =
+    MODE === 'multiply'
+      ? 'BALLS'
+      : MODE === 'rings'
+      ? 'RINGS LEFT'
+      : MODE === 'shatter'
+      ? 'WALLS LEFT'
+      : 'BALL SIZE';
+  const rightValue =
+    MODE === 'multiply'
+      ? `${activeBallCount}`
+      : MODE === 'rings'
+      ? `${ringsLeft}`
+      : MODE === 'shatter'
+      ? `${wallsLeft}`
+      : `${Math.round(curBall.r)}px`;
 
   return (
     <AbsoluteFill
@@ -106,7 +181,7 @@ export const PhysicsOnlyShort: React.FC = () => {
         />
       </div>
 
-      {/* Minimal top hook (RoBounce style — crisp white text, zero clutter) */}
+      {/* Minimal top hook */}
       <div
         style={{
           marginTop: 150,
@@ -116,11 +191,12 @@ export const PhysicsOnlyShort: React.FC = () => {
       >
         <div
           style={{
-            fontSize: 58,
+            fontSize: 56,
             fontWeight: 900,
             lineHeight: 1.15,
             letterSpacing: -0.5,
             color: '#FFFFFF',
+            whiteSpace: 'pre-line',
           }}
         >
           {HOOK_TOP}
@@ -149,7 +225,7 @@ export const PhysicsOnlyShort: React.FC = () => {
         }}
       >
         <svg width={960} height={960} viewBox="-480 -480 960 960">
-          {/* Geometric lines connecting recent wall bounces */}
+          {/* Geometric lines connecting recent wall bounces (grow mode) */}
           {recentLines.map((b, i) => (
             <line
               key={`l-${b.frame}-${i}`}
@@ -163,30 +239,72 @@ export const PhysicsOnlyShort: React.FC = () => {
             />
           ))}
 
-          {/* Crisp flat white rotating ring (flashes solid ball color on impact) */}
-          <circle
-            cx={0}
-            cy={0}
-            r={ARENA_R}
-            fill="none"
-            stroke={
-              isEscaped
-                ? '#22C55E'
-                : ringFlash > 0.15
-                ? curBall.color
-                : '#FFFFFF'
-            }
-            strokeWidth={14 + ringFlash * 6}
-            strokeDasharray={`${dashLen} ${gapLen}`}
-            strokeLinecap="round"
-            transform={`rotate(${ringRotDeg})`}
-          />
+          {/* Mode: Concentric Rings */}
+          {MODE === 'rings' &&
+            RINGS.map((rg, idx) => {
+              if (frame >= rg.breakFrame) return null;
+              const c = 2 * Math.PI * rg.radius;
+              const gLen = (32 / 360) * c;
+              const dLen = c - gLen;
+              const rot = (frame * rg.speedDeg + idx * 60) % 360;
+              return (
+                <circle
+                  key={`rg-${idx}`}
+                  cx={0}
+                  cy={0}
+                  r={rg.radius}
+                  fill="none"
+                  stroke={rg.color}
+                  strokeWidth={12}
+                  strokeDasharray={`${dLen} ${gLen}`}
+                  strokeLinecap="round"
+                  transform={`rotate(${rot})`}
+                />
+              );
+            })}
+
+          {/* Mode: Shatter Walls */}
+          {MODE === 'shatter' &&
+            WALLS.map((w) => {
+              if (frame >= w.breakFrame) return null;
+              return (
+                <path
+                  key={`w-${w.id}`}
+                  d={polarToArc(ARENA_R, w.startDeg + 1.5, w.endDeg - 1.5)}
+                  fill="none"
+                  stroke={w.color}
+                  strokeWidth={18}
+                  strokeLinecap="round"
+                />
+              );
+            })}
+
+          {/* Default / Grow / Multiply outer ring */}
+          {(MODE === 'grow' || MODE === 'multiply') && (
+            <circle
+              cx={0}
+              cy={0}
+              r={ARENA_R}
+              fill="none"
+              stroke={
+                isEscaped
+                  ? '#22C55E'
+                  : ringFlash > 0.15
+                  ? curBall.color
+                  : '#FFFFFF'
+              }
+              strokeWidth={14 + ringFlash * 6}
+              strokeDasharray={`${dashLen} ${gapLen}`}
+              strokeLinecap="round"
+              transform={`rotate(${ringRotDeg})`}
+            />
+          )}
 
           {/* Bounce shockwave rings */}
-          {activeRipples.map((b, i) => {
-            const age = (frame - b.frame) / 18;
-            const r = 18 + age * 95;
-            const op = (1 - age) * 0.75;
+          {activeRipples.slice(-6).map((b, i) => {
+            const age = (frame - b.frame) / 16;
+            const r = 18 + age * 85;
+            const op = (1 - age) * 0.7;
             return (
               <circle
                 key={`r-${b.frame}-${i}`}
@@ -201,27 +319,31 @@ export const PhysicsOnlyShort: React.FC = () => {
             );
           })}
 
-          {/* Escape particle explosion */}
-          {isEscaped &&
-            PARTICLES.map((p, idx) => {
-              const dt = (frame - p.frame) / fps;
-              if (dt < 0 || dt > 2.2) return null;
-              const px = p.x + p.vx * dt;
-              const py = p.y + p.vy * dt + 0.5 * 480 * dt * dt;
-              const op = Math.max(0, 1 - dt / 1.8);
-              return (
-                <circle
-                  key={`p-${idx}`}
-                  cx={px}
-                  cy={py}
-                  r={p.size * (0.4 + 0.6 * op)}
-                  fill={p.color}
-                  opacity={op}
-                />
-              );
-            })}
+          {/* Particle bursts (ring/wall shatter + escape explosion) */}
+          {PARTICLES.map((p, idx) => {
+            const dt = (frame - p.frame) / fps;
+            if (dt < 0 || dt > 1.8) return null;
+            const px = p.x + p.vx * dt;
+            const py = p.y + p.vy * dt + 0.5 * 460 * dt * dt;
+            const op = Math.max(0, 1 - dt / 1.5);
+            return (
+              <circle
+                key={`p-${idx}`}
+                cx={px}
+                cy={py}
+                r={p.size * (0.4 + 0.6 * op)}
+                fill={p.color}
+                opacity={op}
+              />
+            );
+          })}
 
-          {/* Motion trail */}
+          {/* Extra balls (multiply mode) */}
+          {activeExtra.map((eb, idx) => (
+            <circle key={`eb-${idx}`} cx={eb.x} cy={eb.y} r={eb.r} fill={eb.color} />
+          ))}
+
+          {/* Motion trail for main ball */}
           {trail.map((tf, i) => {
             const frac = (i + 1) / trail.length;
             return (
@@ -260,10 +382,10 @@ export const PhysicsOnlyShort: React.FC = () => {
         </div>
         <div style={{textAlign: 'center'}}>
           <div style={{fontSize: 26, fontWeight: 700, color: '#888888'}}>
-            BALL SIZE
+            {rightLabel}
           </div>
           <div style={{fontSize: 58, fontWeight: 900, color: '#FFE600'}}>
-            {Math.round(curBall.r)}px
+            {rightValue}
           </div>
         </div>
       </div>

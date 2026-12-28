@@ -1,0 +1,43 @@
+{
+  "rounds": [
+    {
+      "id": 1,
+      "category": "LAND AREA",
+      "question": "Which country is BIGGER?",
+      "leftName": "BRAZIL",
+      "leftValue": "8.5M km²",
+      "rightName": "AUSTRALIA",
+      "rightValue": "7.7M km²",
+      "winner": "left",
+      "startFrame": 0,
+      "countdownFrames": 210,
+      "revealFrames": 90
+    },
+    {
+      "id": 2,
+      "category": "POPULATION",
+      "question": "Which has MORE people?",
+      "leftName": "JAPAN",
+      "leftValue": "124M",
+      "rightName": "MEXICO",
+      "rightValue": "130M",
+      "winner": "right",
+      "startFrame": 300,
+      "countdownFrames": 210,
+      "revealFrames": 90
+    },
+    {
+      "id": 3,
+      "category": "WORLD CUPS",
+      "question": "More FIFA World Cups?",
+      "leftName": "BRAZIL",
+      "leftValue": "5",
+      "rightName": "GERMANY",
+      "rightValue": "4",
+      "winner": "left",
+      "startFrame": 600,
+      "countdownFrames": 210,
+      "revealFrames": 90
+    }
+  ]
+}

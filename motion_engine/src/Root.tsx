@@ -3,6 +3,8 @@ import {Composition} from 'remotion';
 import {QuizPhysicsShort} from './QuizPhysicsShort';
 import {QuizOnlyShort} from './QuizOnlyShort';
 import {PhysicsOnlyShort} from './PhysicsOnlyShort';
+import {OddOneOutShort} from './OddOneOutShort';
+import {WhoHasMoreShort} from './WhoHasMoreShort';
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -18,6 +20,22 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="PhysicsOnlyShort"
         component={PhysicsOnlyShort}
+        durationInFrames={900}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="OddOneOutShort"
+        component={OddOneOutShort}
+        durationInFrames={900}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="WhoHasMoreShort"
+        component={WhoHasMoreShort}
         durationInFrames={900}
         fps={30}
         width={1080}
