@@ -1,92 +1,151 @@
 # BrainBounce_yt (`@BrainBounce_yt`)
 
+![BrainBounce Banner](assets/brainbounce_banner.png)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12+-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-24+-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Remotion](https://img.shields.io/badge/Remotion-v4-663399.svg?logo=react&logoColor=white)](https://www.remotion.dev/)
 [![YouTube API v3](https://img.shields.io/badge/YouTube_API-v3-FF0000.svg?logo=youtube&logoColor=white)](https://developers.google.com/youtube/v3)
 
-**100% Free · 100% Offline · 0 Paid APIs · Up to 3 YouTube Shorts/Day**
+**100% Free · 100% Offline · 0 Paid APIs · Up to 6 YouTube Shorts/Day**
 
-Automated local YouTube Shorts factory built with **Remotion**, **Kokoro-82M** offline US English voiceover, frame-synced procedural audio chimes, sub-stepped 2D physics simulation, and a **YouTube Data API v3** uploader.
-
----
-
-## Overview
-
-**BrainBounce_yt** is a zero-cost, high-volume automated content engine designed to run locally on a standard PC or laptop. It generates high-retention, anti-"AI-slop" vertical Shorts (`1080×1920`, 30 fps, 30s) combining **fast-paced trivia quizzes** and **satisfying bouncing-ball physics simulations**, and publishes them straight to YouTube.
-
-### Core Highlights
-
-- **$0 Operating Cost:** Zero paid cloud APIs, stock media subscriptions, or text-to-speech credits.
-- **100% Offline Generation:** Video rendering (Remotion + headless Chrome), voiceover synthesis (Kokoro ONNX), and audio composition (procedural synthesis) run completely offline.
-- **High Retention Designs:** High-contrast visual layouts based on proven viral formats (*Quiz Blitz* and *RoBounce*).
-- **Duplicate Prevention:** Tracks every used question UID and physics seed in `motion_engine/out/used_log.json`.
-- **Automated Publishing:** Resumable YouTube Data API v3 uploader with automatic metadata formatting (`TITLE`, `DESCRIPTION`, tags, `#Shorts`, privacy status).
+Automated local YouTube Shorts factory built with **Remotion**, **Kokoro-82M** offline US English voiceover, frame-synced procedural audio chimes, sub-stepped 2D physics simulations, a duplicate-blocking publish registry, and a **YouTube Data API v3** uploader.
 
 ---
 
-## Active Formats (`1080×1920`, 9:16, 30 fps, 30.0s)
+## Brand & Visual Assets
 
-| Format | Composition ID | Output File | Visual Style & Audio |
-|---|---|---|---|
-| **Quiz Short** | `QuizOnlyShort` | `quiz_short.mp4` | **Flat Quiz Blitz Style:** `#0057E7` background, `#E60023` header, white cards, yellow accents, instant green reveal. Kokoro `am_michael` TTS + card pops + countdown ticks + victory chord. |
-| **Physics Short** | `PhysicsOnlyShort` | `physics_short.mp4` | **Satisfying Ball-in-Circle:** Pure black `#000000` canvas, rotating ring with gap, growing ball, geometric bounce chord lines, 44-particle escape burst. Frame-synced pentatonic marimba chimes. |
-| **Combined Short** | `QuizPhysicsShort` | `quiz_physics_short.mp4` | **Dual Arena:** Quiz Blitz question cards on top + bouncing ball physics arena below, synced so the ball escapes right as the answer reveals. |
+All channel branding is generated locally as pure flat vector SVG and rasterized via headless Chrome—zero AI-generated images, zero gradients, and zero glow effects.
 
----
+| Banner (`2560×1440`) | Logo (`800×800`) | Watermark (`150×150` RGBA) |
+|:---:|:---:|:---:|
+| ![BrainBounce Banner](assets/brainbounce_banner.png) | <img src="assets/brainbounce_logo.png" alt="BrainBounce Logo" width="140" /> | <img src="assets/brainbounce_watermark.png" alt="BrainBounce Watermark" width="90" /> |
 
-## Quick Start
-
-### 1. Daily Batch Build
-Generate daily Shorts (videos + `.txt` metadata files):
+Regenerate brand assets anytime:
 
 ```powershell
-# Build both Quiz & Physics Shorts:
+.\.venv\Scripts\python.exe motion_engine\assets_svg.py
+```
+
+---
+
+## How to Create Shorts (5 Active Formats)
+
+Every Short is rendered at **`1080×1920` (9:16), 30 fps, 30.0s** with a custom **thumbnail (`.png`)**, on-screen captions + **subtitle file (`.srt`)**, and SEO **`.txt`** metadata (title, description, tags under the 500-char API limit, `#Shorts`).
+
+| Format | CLI Flag | Composition ID | Visual Style & Audio |
+|---|---|---|---|
+| **Quiz Short** | `--only quiz` | `QuizOnlyShort` | Flat Quiz Blitz style (`#0057E7` blue, `#E60023` header, white cards, instant green reveal). **54-question bank** (18 Easy, 18 Medium, 18 Hard), `0.5s` intro, Kokoro `am_michael` voiceover + UI SFX. |
+| **Physics Short** | `--only physics` | `PhysicsOnlyShort` | Solid `#000000` black canvas, flat vector rings/balls, **7 physics modes**, **3 public-domain melodies** (`pentatonic`, `ode_to_joy`, `korobeiniki`), frame-synced chimes. |
+| **Odd One Out** | `--only odd` | `OddOneOutShort` | Flat Quiz Blitz style 3-level grid eye test (`5×5 → 6×6 → 7×7`), frame-0 start, **12 symbol pairs**. |
+| **Who Has More** | `--only who` | `WhoHasMoreShort` | Flat Quiz Blitz style 3-round A-vs-B trivia matchup, frame-0 start, **12 verified matchups**. |
+| **Combined Dual** | `generate_quiz_physics.py` | `QuizPhysicsShort` | Split dual arena: Quiz card on top + bouncing ball physics below, synced to escape on answer reveal. |
+
+---
+
+## How to Use It
+
+### 1. Render Single or Batch Shorts
+
+```powershell
+# Render all 4 daily formats at once:
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only all
+
+# Render both Quiz & Physics:
 .\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only both
 
-# Or build only one format:
+# Render one specific format:
 .\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only quiz
 .\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only physics
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only odd
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only who
 
-# Build combined Quiz + Physics Short:
+# Render the combined dual-arena Short:
 .\.venv\Scripts\python.exe motion_engine\generate_quiz_physics.py
 ```
 
-### 2. Upload to YouTube
-Publish a rendered Short directly to YouTube (`@BrainBounce_yt`):
+### 2. Physics & Ring Modes (7 Modes)
+
+Pass `--physics-mode` with `--only physics`:
+
+```powershell
+.\.venv\Scripts\python.exe motion_engine\build_daily_batch.py --only physics --physics-mode infinity_rings
+```
+
+| Mode | Mechanic |
+|---|---|
+| `random` | Picks a random mode (default) |
+| `grow` | Ball grows larger on every bounce |
+| `multiply` | Ball multiplies inside the ring |
+| `rings` | Concentric rotating rings with gaps |
+| `shatter` | Every bounce shatters wall segments |
+| `infinity_rings` | Infinite nested ring escape loop |
+| `shrink_ring` | Ring shrinks tighter with each bounce |
+| `twin_rings` | Dual synchronized counter-rotating rings |
+
+### 3. Schedule 7 Days (6 Shorts/Day = 42 Slots)
+
+```powershell
+# 1. Initialize the 42-slot schedule (JSON + Markdown record):
+.\.venv\Scripts\python.exe motion_engine\schedule_7days.py --init
+
+# 2. Render the next N Shorts in the queue:
+.\.venv\Scripts\python.exe motion_engine\schedule_7days.py --render-next 6
+
+# 3. Upload the next N rendered Shorts to YouTube (scheduled):
+.\.venv\Scripts\python.exe motion_engine\schedule_7days.py --upload-next 6
+
+# 4. Check queue status:
+.\.venv\Scripts\python.exe motion_engine\schedule_7days.py --status
+```
+
+### 4. Upload & Uniqueness Gate
+
+Every upload runs through `publish_registry.py` (`motion_engine/out/published_log.json`), blocking duplicates by **MP4 SHA-256 hash**, **normalized title**, and **subtitle/script fingerprint**.
 
 ```powershell
 # Upload with default privacy (private):
 .\.venv\Scripts\python.exe motion_engine\upload_youtube.py `
-  --video motion_engine\out\2026-12-28\quiz_short.mp4
+  --video motion_engine\out\2026-12-28\physics_short.mp4
 
-# Upload as public or scheduled:
+# Upload as public:
 .\.venv\Scripts\python.exe motion_engine\upload_youtube.py `
   --video motion_engine\out\2026-12-28\physics_short.mp4 `
   --privacy public
+
+# Override the duplicate blocker (not recommended):
+.\.venv\Scripts\python.exe motion_engine\upload_youtube.py `
+  --video path\to\video.mp4 --allow-duplicate
 ```
 
-### 3. Utility Tools
+### 5. Utility Tools
 
 ```powershell
 # Inspect YouTube channel stats, views & recent upload statuses:
 .\.venv\Scripts\python.exe motion_engine\check_channel.py --max 20
 
-# View curated viral reference library (styles, benchmarks, cues):
+# View curated viral reference library (10 benchmarks & cues):
 .\.venv\Scripts\python.exe motion_engine\reference.py --format all
+
+# Open Remotion Studio to preview compositions visually:
+cd motion_engine
+npm run studio
 ```
 
 ---
 
-## Prerequisites & Installation
+## Requirements
 
-### System Requirements
-- **OS:** Windows 11 / Linux / macOS
-- **Python:** `3.12+`
-- **Node.js:** `v20+` & `npm`
-- **FFmpeg:** Installed and added to system `PATH`
-- **Browser:** Google Chrome (for Remotion headless rendering)
+| Component | Requirement | Notes |
+|---|---|---|
+| **OS** | Windows 11 / Linux / macOS | Commands above use Windows PowerShell |
+| **Python** | `3.12+` | Virtual environment recommended (`.venv`) |
+| **Node.js** | `v20+` (`v24+` tested) & `npm` | Required for Remotion v4 rendering |
+| **FFmpeg** | Installed & on system `PATH` | Used for H.264 + AAC `48kHz` stereo muxing |
+| **Browser** | Google Chrome | Headless rendering for Remotion & SVG assets |
+| **TTS Models** | Kokoro-82M ONNX (`fp16` + voices bin) | Place in `1_Voice_Engine/models/` |
+| **YouTube API** | *Optional* OAuth 2.0 Desktop JSON | Free quota: 10,000 units/day (~6 uploads/day) |
 
 ### Setup Steps
 
@@ -187,19 +246,22 @@ Publish a rendered Short directly to YouTube (`@BrainBounce_yt`):
 
 ```text
 BrainBounce_yt/
-├── 1_Voice_Engine/            # Kokoro-82M offline TTS synthesis engine & models
-│   └── models/                # FP16 ONNX model & voices file (gitignored)
+├── 1_Voice_Engine/            # Kokoro-82M offline TTS engine & models (gitignored)
+├── assets/                    # Pure-SVG vector logo, banner & watermark PNGs
 ├── docs/                      # PRD, SRS, Architecture, Design System, Runbook, Playbook
-├── library/                   # Local ambient audio beds and assets
+├── library/                   # Local ambient audio beds and static assets
 ├── motion_engine/             # Remotion motion graphics & batch automation
-│   ├── build_daily_batch.py   # Daily batch generator for Quiz & Physics Shorts
-│   ├── generate_quiz_physics.py # Generator for combined Quiz+Physics Shorts
-│   ├── check_channel.py       # Read-only YouTube channel stats & video inspector
-│   ├── reference.py           # Curated viral video style & benchmark library
+│   ├── assets_svg.py          # Pure-SVG brand asset generator (logo/banner/watermark)
+│   ├── build_daily_batch.py   # Batch generator (quiz, physics, odd, who, both, all)
+│   ├── generate_quiz_physics.py # Combined dual-arena Short generator
+│   ├── schedule_7days.py      # 7-day 6/day (42-slot) queue builder, renderer & uploader
+│   ├── publish_registry.py    # Permanent duplicate-blocking publish registry
 │   ├── upload_youtube.py      # Resumable YouTube Data API v3 uploader
-│   ├── package.json           # Remotion React dependencies
-│   ├── src/                   # React Compositions & UI components
-│   └── out/                   # Daily rendered MP4s, metadata .txt files, used_log.json
+│   ├── check_channel.py       # Read-only YouTube channel stats & upload inspector
+│   ├── reference.py           # Curated viral reference library (10 benchmarks)
+│   ├── package.json           # Remotion v4 React dependencies
+│   ├── src/                   # React compositions & starter JSON data
+│   └── out/                   # Rendered MP4s, thumbnails, .srt, logs (gitignored)
 ├── secrets/                   # OAuth 2.0 client secrets & tokens (gitignored)
 ├── LICENSE                    # MIT License
 ├── requirements.txt           # Python dependencies
