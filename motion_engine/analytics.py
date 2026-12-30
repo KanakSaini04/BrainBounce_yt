@@ -59,10 +59,10 @@ def classify_format(title: str) -> str:
     t = title.lower()
     if any(k in t for k in ("odd one out", "spot all", "eye test")):
         return "odd"
-    if any(k in t for k in (" vs ", "who has more", "get 3/3")):
-        return "who"
     if any(k in t for k in ("bounce", "ring", "wall", "ball", "shatter", "multiply", "shrink", "twin")):
         return "physics"
+    if any(k in t for k in (" vs ", "who has more", "get 3/3")):
+        return "who"
     if any(k in t for k in ("quiz", "question", "riddle", "iq", "fail", "math")):
         return "quiz"
     return "other"
@@ -146,8 +146,11 @@ def run_analytics(days: int = 28) -> dict[str, Any]:
         title = titles.get(vid, vid)
         fmt = classify_format(title)
         engagement_rate = ((likes + comments + shares) / views * 100.0) if views > 0 else 0.0
-        # Weighted score: retention (avg_pct) + views + engagement
-        score = (avg_pct * 0.6) + (min(views, 10000) / 100.0 * 0.25) + (engagement_rate * 2.0 * 0.15)
+        # Cap retention at 120% and damp low-view (<100) sample noise
+        clamped_ret = min(float(avg_pct), 120.0)
+        confidence = min(1.0, float(views) / 100.0)
+        raw_score = (clamped_ret * 0.6) + (min(views, 10000) / 100.0 * 0.25) + (engagement_rate * 2.0 * 0.15)
+        score = raw_score * confidence
         entry = {
             "video_id": vid,
             "title": title,
