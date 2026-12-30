@@ -29,7 +29,8 @@ models/
 .env.*
 *.env
 config.local.json
-secrets/
+secrets/*
+!secrets/README.md
 *.pem
 *.key
 *.crt

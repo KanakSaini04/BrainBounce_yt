@@ -28,7 +28,13 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+from config_loader import load_config
 from publish_registry import check_duplicate, record_published
+
+CFG = load_config()
+CHANNEL_NAME = CFG["channel_name"]
+CHANNEL_HANDLE = CFG["channel_handle"]
+DEFAULT_TAGS = CFG["default_tags"]
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRETS_DIR = BASE_DIR / "secrets"
@@ -43,9 +49,9 @@ SCOPES = [
 
 def parse_meta_txt(meta_path: Path) -> tuple[str, str, list[str]]:
     text = meta_path.read_text(encoding="utf-8")
-    title = "BrainBounce Short #Shorts"
+    title = f"{CHANNEL_NAME} Short #Shorts"
     desc = "#Shorts"
-    tags = ["shorts", "quiz", "brainteaser", "satisfying", "physics", "brainbounce"]
+    tags = list(DEFAULT_TAGS)
 
     m_title = re.search(r"TITLE:\s*(.+)", text)
     if m_title:
@@ -90,7 +96,7 @@ def get_youtube_service():
             creds.refresh(Request())
         else:
             print(">>> Opening browser for one-time YouTube authorization...")
-            print(">>> Pick channel: BrainBounce_yt (@BrainBounce_yt)")
+            print(f">>> Pick channel: {CHANNEL_NAME} ({CHANNEL_HANDLE})")
             flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET), SCOPES)
             creds = flow.run_local_server(port=0)
         SECRETS_DIR.mkdir(parents=True, exist_ok=True)

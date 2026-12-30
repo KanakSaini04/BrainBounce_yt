@@ -7,9 +7,12 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from config_loader import find_chrome, load_config
+
+CFG = load_config()
 BASE_DIR = Path(__file__).resolve().parent.parent
 ASSETS_DIR = BASE_DIR / "assets"
-CHROME_EXE = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+CHROME_EXE = find_chrome()
 
 LOGO_SVG = """<!DOCTYPE html>
 <html>
@@ -132,6 +135,10 @@ def render_svg_html(
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     tmp_html = ASSETS_DIR / f"_tmp_{out_png.stem}.html"
     tmp_html.write_text(html, encoding="utf-8")
+    if not CHROME_EXE:
+        raise FileNotFoundError(
+            "Google Chrome / Chromium not found. Install Chrome or set CHROME_PATH."
+        )
     args = [
         CHROME_EXE,
         "--headless=new",

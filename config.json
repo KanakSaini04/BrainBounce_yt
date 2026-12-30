@@ -1,0 +1,17 @@
+{
+  "channel_name": "BrainBounce_yt",
+  "channel_handle": "@BrainBounce_yt",
+  "brand_hashtag": "#brainbounce",
+  "default_tags": [
+    "shorts",
+    "quiz",
+    "brainteaser",
+    "satisfying",
+    "physics",
+    "brainbounce"
+  ],
+  "default_privacy": "private",
+  "voice": "am_michael",
+  "voice_speed": 1.08,
+  "shorts_per_day": 6
+}

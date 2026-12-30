@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render-quiz": "remotion render src/index.ts QuizOnlyShort out/quiz_only_preview.mp4 --codec=h264 --browser-executable=\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" --concurrency=8",
-    "render-physics": "remotion render src/index.ts PhysicsOnlyShort out/physics_only_preview.mp4 --codec=h264 --browser-executable=\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" --concurrency=8",
-    "render-combined": "remotion render src/index.ts QuizPhysicsShort out/quiz_physics_preview.mp4 --codec=h264 --browser-executable=\"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\" --concurrency=8"
+    "render-quiz": "remotion render src/index.ts QuizOnlyShort out/quiz_only_preview.mp4 --codec=h264 --concurrency=8",
+    "render-physics": "remotion render src/index.ts PhysicsOnlyShort out/physics_only_preview.mp4 --codec=h264 --concurrency=8",
+    "render-combined": "remotion render src/index.ts QuizPhysicsShort out/quiz_physics_preview.mp4 --codec=h264 --concurrency=8"
   },
   "dependencies": {
     "@remotion/cli": "4.0.242",

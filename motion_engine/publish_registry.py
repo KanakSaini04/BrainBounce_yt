@@ -127,8 +127,10 @@ def record_published(
 
 
 def print_registry() -> None:
+    from config_loader import load_config
+    channel_name = load_config()["channel_name"]
     entries = load_registry()
-    print(f"=== BrainBounce_yt Published Record ({len(entries)} videos) ===")
+    print(f"=== {channel_name} Published Record ({len(entries)} videos) ===")
     if not entries:
         print("  (empty)")
         return

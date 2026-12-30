@@ -26,13 +26,11 @@ INK = "#111111"
 WHITE = "#FFFFFF"
 
 
+from config_loader import find_bold_font_paths
+
+
 def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    candidates = [
-        r"C:\Windows\Fonts\ariblk.ttf",
-        r"C:\Windows\Fonts\arialbd.ttf",
-        r"C:\Windows\Fonts\impact.ttf",
-    ]
-    for path in candidates:
+    for path in find_bold_font_paths():
         if Path(path).exists():
             return ImageFont.truetype(path, size=size)
     return ImageFont.load_default()

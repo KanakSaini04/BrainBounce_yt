@@ -30,7 +30,9 @@ import numpy as np
 import soundfile as sf
 
 from assets_gen import make_physics_thumbnail, make_quiz_thumbnail, write_srt
+from config_loader import build_node_env, find_chrome, find_remotion_cmd, load_config
 
+CFG = load_config()
 BASE_DIR = Path(__file__).resolve().parent.parent
 MOTION_DIR = Path(__file__).resolve().parent
 SRC_DIR = MOTION_DIR / "src"
@@ -40,8 +42,8 @@ USED_LOG = OUT_DIR / "used_log.json"
 KOKORO_MODEL = BASE_DIR / "1_Voice_Engine" / "models" / "kokoro-v1.0.fp16.onnx"
 KOKORO_VOICES = BASE_DIR / "1_Voice_Engine" / "models" / "voices-v1.0.bin"
 BGM_PATH = BASE_DIR / "library" / "music" / "01_dark_tech_ambient.wav"
-CHROME_EXE = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
-REMOTION_CMD = str(MOTION_DIR / "node_modules" / ".bin" / "remotion.cmd")
+CHROME_EXE = find_chrome()
+REMOTION_CMD = find_remotion_cmd(MOTION_DIR)
 
 FPS = 30
 SR = 44100
@@ -1255,17 +1257,19 @@ def build_who_has_more(log: dict[str, Any], day_dir: Path) -> Path:
 
 
 def render_and_mux(comp_id: str, audio_wav: Path, out_mp4: Path) -> None:
-    env = os.environ.copy()
-    env["PATH"] = env.get("PATH", "") + r";C:\Program Files\nodejs"
+    env = build_node_env()
     tmp_video = OUT_DIR / f"_tmp_{comp_id}.mp4"
 
+    cmd = [
+        REMOTION_CMD, "render", comp_id, str(tmp_video),
+        "--concurrency=8",
+        "--overwrite",
+    ]
+    if CHROME_EXE:
+        cmd.append(f"--browser-executable={CHROME_EXE}")
+
     subprocess.run(
-        [
-            REMOTION_CMD, "render", comp_id, str(tmp_video),
-            f"--browser-executable={CHROME_EXE}",
-            "--concurrency=8",
-            "--overwrite",
-        ],
+        cmd,
         cwd=str(MOTION_DIR),
         env=env,
         check=True,

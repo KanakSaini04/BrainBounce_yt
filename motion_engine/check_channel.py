@@ -23,6 +23,12 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
+from config_loader import load_config
+
+CFG = load_config()
+CHANNEL_NAME = CFG["channel_name"]
+CHANNEL_HANDLE = CFG["channel_handle"]
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRETS_DIR = BASE_DIR / "secrets"
 CLIENT_SECRET = SECRETS_DIR / "youtube_client_secret.json"
@@ -50,8 +56,8 @@ def get_youtube_service():
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
-            print(">>> Opening browser to authorize BrainBounce_yt (upload + read-only stats)...")
-            print(">>> Pick channel: BrainBounce_yt (@BrainBounce_yt)")
+            print(f">>> Opening browser to authorize {CHANNEL_NAME} (upload + read-only stats)...")
+            print(f">>> Pick channel: {CHANNEL_NAME} ({CHANNEL_HANDLE})")
             flow = InstalledAppFlow.from_client_secrets_file(str(CLIENT_SECRET), SCOPES)
             creds = flow.run_local_server(port=0)
         SECRETS_DIR.mkdir(parents=True, exist_ok=True)

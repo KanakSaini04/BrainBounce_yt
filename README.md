@@ -147,7 +147,20 @@ npm run studio
 | **TTS Models** | Kokoro-82M ONNX (`fp16` + voices bin) | Place in `1_Voice_Engine/models/` |
 | **YouTube API** | *Optional* OAuth 2.0 Desktop JSON | Free quota: 10,000 units/day (~6 uploads/day) |
 
-### Setup Steps
+### One-Command Setup (Recommended)
+
+Run the cross-platform setup script from the repo root. It creates `.venv`, installs Python + Remotion dependencies, auto-downloads the offline Kokoro-82M voice models, and prepares `secrets/`:
+
+```powershell
+python setup.py
+```
+
+Then:
+1. Edit `config.json` with your own **channel name, handle, hashtag, and default tags**.
+2. Drop your Google Cloud OAuth JSON at `secrets/youtube_client_secret.json` (see `secrets/README.md`).
+3. Run `check_channel.py` or `upload_youtube.py` once to authorize your YouTube channel.
+
+### Manual Setup Steps
 
 1. **Clone the repository:**
    ```bash
