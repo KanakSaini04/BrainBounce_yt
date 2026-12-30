@@ -25,13 +25,30 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from config_loader import load_config
+
+CFG = load_config()
+CHANNEL_NAME = CFG["channel_name"]
+SHORTS_PER_DAY = int(CFG.get("shorts_per_day", 6))
+
 MOTION_DIR = Path(__file__).resolve().parent
 OUT_DIR = MOTION_DIR / "out"
 QUEUE_JSON = OUT_DIR / "7day_schedule_queue.json"
 QUEUE_MD = OUT_DIR / "7day_schedule_queue.md"
+ANALYTICS_JSON = OUT_DIR / "analytics_report.json"
 VENV_PY = sys.executable
 
-# High-retention rotation inspired by reference.py (Quiz Blitz, RoBounce, Monkey Quiz, #bouncingball)
+PHYSICS_MODES = [
+    "infinity_rings",
+    "rings",
+    "shrink_ring",
+    "twin_rings",
+    "multiply",
+    "shatter",
+    "grow",
+]
+
+# Default high-retention rotation inspired by reference.py
 ROTATION: list[tuple[str, str]] = [
     ("physics", "infinity_rings"),
     ("quiz", ""),
@@ -49,7 +66,53 @@ ROTATION: list[tuple[str, str]] = [
     ("who", ""),
 ]
 
-DEFAULT_START_UTC = "2026-12-29T03:00:00Z"  # 3h after 2026-12-29T00:00:00Z (who_has_more_short)
+
+def _next_start_utc() -> str:
+    now = datetime.datetime.now(datetime.timezone.utc)
+    # Round up to next 4-hour UTC mark (at least 2h ahead)
+    target = now + datetime.timedelta(hours=2)
+    next_hr = ((target.hour // 4) + 1) * 4
+    day_add = 1 if next_hr >= 24 else 0
+    dt = (target + datetime.timedelta(days=day_add)).replace(
+        hour=next_hr % 24, minute=0, second=0, microsecond=0
+    )
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def build_analytics_rotation() -> tuple[list[tuple[str, str]], str]:
+    """Build a weighted rotation from analytics_report.json if available."""
+    if not ANALYTICS_JSON.exists():
+        return ROTATION, "default balanced rotation"
+    try:
+        report = json.loads(ANALYTICS_JSON.read_text(encoding="utf-8"))
+        ranked = [f for f in report.get("ranked_formats", []) if f in ("physics", "quiz", "odd", "who")]
+        total_analyzed = int(report.get("total_videos_analyzed", 0))
+        if not ranked or total_analyzed == 0:
+            return ROTATION, "default balanced rotation (no analytics rows yet)"
+    except (json.JSONDecodeError, OSError):
+        return ROTATION, "default balanced rotation"
+
+    # Weighted cycle: #1 gets 4 slots, #2 gets 3, #3 gets 2, #4 gets 1 (keeps variety)
+    weights = [4, 3, 2, 1]
+    pool: list[str] = []
+    for fmt, w in zip(ranked, weights):
+        pool.extend([fmt] * w)
+
+    # Interleave so the same format doesn't repeat back-to-back
+    result: list[tuple[str, str]] = []
+    p_idx = 0
+    remaining = list(pool)
+    last_fmt = ""
+    while remaining:
+        pick_i = next((i for i, f in enumerate(remaining) if f != last_fmt), 0)
+        fmt = remaining.pop(pick_i)
+        last_fmt = fmt
+        if fmt == "physics":
+            result.append(("physics", PHYSICS_MODES[p_idx % len(PHYSICS_MODES)]))
+            p_idx += 1
+        else:
+            result.append((fmt, ""))
+    return result, f"analytics-weighted ({' > '.join(ranked)})"
 
 
 def load_queue() -> list[dict[str, Any]]:
@@ -68,9 +131,9 @@ def write_markdown(queue: list[dict[str, Any]]) -> None:
     done_render = sum(1 for q in queue if q.get("rendered"))
     done_upload = sum(1 for q in queue if q.get("uploaded"))
     lines = [
-        "# BrainBounce_yt — 7-Day Schedule (6 Shorts/Day · Every 4 Hours · 42 Shorts)",
+        f"# {CHANNEL_NAME} — 7-Day Schedule ({SHORTS_PER_DAY} Shorts/Day · {len(queue)} Shorts)",
         "",
-        f"- **Total slots:** {len(queue)} (6/day × 7 days)",
+        f"- **Total slots:** {len(queue)} ({SHORTS_PER_DAY}/day × 7 days)",
         f"- **Rendered:** {done_render} / {len(queue)}",
         f"- **Uploaded / Scheduled:** {done_upload} / {len(queue)}",
         "- **Quota rule:** YouTube Data API v3 free tier = 10,000 units/day (~6 uploads/day max).",
@@ -96,13 +159,17 @@ def write_markdown(queue: list[dict[str, Any]]) -> None:
     QUEUE_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def init_queue(start_utc: str = DEFAULT_START_UTC, days: int = 7) -> list[dict[str, Any]]:
-    start = datetime.datetime.fromisoformat(start_utc.replace("Z", "+00:00"))
-    total_slots = days * 6  # 6 shorts/day (every 4 hours)
+def init_queue(start_utc: str | None = None, days: int = 7) -> list[dict[str, Any]]:
+    start_str = start_utc or _next_start_utc()
+    start = datetime.datetime.fromisoformat(start_str.replace("Z", "+00:00"))
+    rotation, mode_label = build_analytics_rotation()
+    step_hours = 24.0 / max(1, SHORTS_PER_DAY)
+    total_slots = days * SHORTS_PER_DAY
+    print(f"Rotation mode: {mode_label}")
     queue: list[dict[str, Any]] = []
     for i in range(total_slots):
-        pub = start + datetime.timedelta(hours=4 * i)
-        fmt, pmode = ROTATION[i % len(ROTATION)]
+        pub = start + datetime.timedelta(hours=step_hours * i)
+        fmt, pmode = rotation[i % len(rotation)]
         queue.append({
             "slot": i + 1,
             "publish_at": pub.strftime("%Y-%m-%dT%H:%M:%SZ"),
