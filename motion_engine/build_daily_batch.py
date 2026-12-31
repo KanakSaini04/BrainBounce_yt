@@ -871,7 +871,7 @@ def build_physics_only(
     # Extra balls for multiply / twin_rings mode
     extra_states: list[dict[str, Any]] = []
     extra_tracks: list[list[dict[str, Any]]] = []
-    MAX_EXTRA = 15
+    MAX_EXTRA = 60
     if mode == "twin_rings":
         extra_states.append({
             "x": -x,
@@ -972,10 +972,9 @@ def build_physics_only(
                                 "y": round(y, 1),
                                 "color": FLAT_BALL_COLORS[color_idx],
                             })
-                            # Multiply mode: spawn extra ball every 3rd bounce
+                            # Multiply mode: spawn extra ball on every bounce
                             if (
                                 mode == "multiply"
-                                and len(bounces) % 3 == 0
                                 and len(extra_states) < MAX_EXTRA
                             ):
                                 ang = math.atan2(vy, vx) + rng.uniform(-0.85, 0.85)

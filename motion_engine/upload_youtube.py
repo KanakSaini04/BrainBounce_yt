@@ -216,6 +216,7 @@ def main() -> None:
     parser.add_argument("--meta", default="", help="Path to .txt metadata file")
     parser.add_argument("--thumbnail", default="", help="Optional path to .png/.jpg thumbnail")
     parser.add_argument("--subtitle", default="", help="Optional path to .srt subtitle file")
+    parser.add_argument("--no-thumbnail", action="store_true", help="Skip uploading custom thumbnail")
     parser.add_argument("--privacy", choices=["private", "unlisted", "public"], default="private")
     parser.add_argument("--publish-at", default="", help="Optional ISO-8601 UTC schedule time")
     parser.add_argument("--allow-duplicate", action="store_true", help="Override uniqueness gate")
@@ -223,7 +224,7 @@ def main() -> None:
 
     v_path = Path(args.video)
     m_path = Path(args.meta) if args.meta else v_path.with_suffix(".txt")
-    t_path = find_companion(v_path, args.thumbnail, (".png", ".jpg", ".jpeg"))
+    t_path = None if args.no_thumbnail else find_companion(v_path, args.thumbnail, (".png", ".jpg", ".jpeg"))
     s_path = find_companion(v_path, args.subtitle, (".srt",))
     try:
         upload_short(

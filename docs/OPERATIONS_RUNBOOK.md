@@ -89,3 +89,23 @@ Once a week, check **YouTube Studio → Analytics → Content → Shorts** for e
 | `SyntaxError: unicodeescape` | Windows path inside normal docstring | Use raw docstring `r"""..."""` |
 | Video not visible in Studio | Looking at **Videos** tab | Check the **Shorts** tab |
 | Sandbox `git push` fails (`0xC0000022`) | Sandboxed `sh.exe` blocks Credential Manager | Run `git push origin main` in your normal PowerShell |
+
+---
+
+## 7. Automated Comment Handling (`handle_comments.py`)
+
+Fetches recent top-level comment threads, skips self-comments and already-replied threads (tracked in gitignored `secrets/replied_comments.json`), and replies via fixed keyword rules and/or an optional local Ollama AI hook (`OLLAMA_URL`, `OLLAMA_MODEL`).
+
+- **Scope:** Posting replies requires `https://www.googleapis.com/auth/youtube.force-ssl` (automatically requested when running without `--dry-run`). `--dry-run` works with read-only access.
+- **Safety cap:** `--max-replies` defaults to `20` per run to protect daily YouTube API quota.
+
+```powershell
+# Preview proposed replies without posting:
+.\.venv\Scripts\python.exe motion_engine\handle_comments.py --dry-run
+
+# Post replies using fixed keyword rules only:
+.\.venv\Scripts\python.exe motion_engine\handle_comments.py --mode keywords
+
+# Hybrid mode (keywords first, optional local Ollama fallback):
+.\.venv\Scripts\python.exe motion_engine\handle_comments.py --mode hybrid --max-videos 10 --max-replies 20
+```

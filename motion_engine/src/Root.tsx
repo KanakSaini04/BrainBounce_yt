@@ -5,6 +5,7 @@ import {QuizOnlyShort} from './QuizOnlyShort';
 import {PhysicsOnlyShort} from './PhysicsOnlyShort';
 import {OddOneOutShort} from './OddOneOutShort';
 import {WhoHasMoreShort} from './WhoHasMoreShort';
+import {RingRaceShort} from './RingRaceShort';
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -36,6 +37,14 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="WhoHasMoreShort"
         component={WhoHasMoreShort}
+        durationInFrames={900}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="RingRaceShort"
+        component={RingRaceShort}
         durationInFrames={900}
         fps={30}
         width={1080}
