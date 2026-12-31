@@ -70,12 +70,21 @@ git push origin main
 
 ---
 
-## 5. Weekly Analytics Review Loop
+## 5. Automated Analytics & Optimization Loop (`analytics.py`)
 
-Once a week, check **YouTube Studio → Analytics → Content → Shorts** for each format:
-- **Viewed vs. Swiped Away** (target ≥ 65–75%): if low, tighten the first `0.5–1.5s` hook.
-- **Average Percentage Viewed** (target ≥ 75–90%): if dropping mid-video, shorten countdowns or raise bounce speed.
-- **Comments per 100 views**: test more controversial/tricky `#3` questions to spark debates.
+Pulls per-video performance via **YouTube Analytics API v2** (`yt-analytics.readonly` scope) and scores each format (`odd`, `physics`, `who`, `quiz`) with low-view confidence dampening (`< 100` views):
+
+```powershell
+# 1. Enable "YouTube Analytics API" once in Google Cloud Console (same project as OAuth JSON).
+# 2. Pull 28-day analytics (writes motion_engine/out/analytics_report.json + .md):
+.\.venv\Scripts\python.exe motion_engine\analytics.py --days 28
+
+# 3. Rebuild the 42-slot 7-day queue weighted by top-performing formats (4 / 3 / 2 / 1):
+.\.venv\Scripts\python.exe motion_engine\schedule_7days.py --init
+```
+
+- **Key metrics pulled:** `views`, `estimatedMinutesWatched`, `averageViewDuration`, `averageViewPercentage`, `likes`, `comments`, `shares`, `subscribersGained`.
+- **Quota tip:** Pass `--no-thumbnail` to `upload_youtube.py` to save `50` API units per Short (`6` uploads fit cleanly in one `10,000`-unit window, resetting daily at midnight PST / `1:30 PM IST`).
 
 ---
 

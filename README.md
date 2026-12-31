@@ -119,9 +119,31 @@ Every upload runs through `publish_registry.py` (`motion_engine/out/published_lo
   --video path\to\video.mp4 --allow-duplicate
 ```
 
-### 5. Utility Tools
+### 5. Analytics & Automated Comments
 
 ```powershell
+# Pull 28-day YouTube Analytics & rank formats (requires YouTube Analytics API enabled):
+.\.venv\Scripts\python.exe motion_engine\analytics.py --days 28
+
+# Rebuild 42-slot 7-day queue weighted by analytics rankings (4 / 3 / 2 / 1):
+.\.venv\Scripts\python.exe motion_engine\schedule_7days.py --init
+
+# Preview auto-replies to recent viewer comments without posting:
+.\.venv\Scripts\python.exe motion_engine\handle_comments.py --dry-run
+
+# Post replies (requests youtube.force-ssl once; tracks dedup in secrets/replied_comments.json):
+.\.venv\Scripts\python.exe motion_engine\handle_comments.py --mode hybrid --max-videos 10 --max-replies 20
+```
+
+### 6. Extra Tools
+
+```powershell
+# Render a 4-Ball Color Ring Race Short (Blue, Yellow, Purple, Red):
+.\.venv\Scripts\python.exe motion_engine\generate_ring_race.py --race-num 1 --out-stem ring_race_01
+
+# Upload without a custom thumbnail (saves 50 API quota units/video):
+.\.venv\Scripts\python.exe motion_engine\upload_youtube.py --video path\to\video.mp4 --privacy public --no-thumbnail
+
 # Inspect YouTube channel stats, views & recent upload statuses:
 .\.venv\Scripts\python.exe motion_engine\check_channel.py --max 20
 
@@ -259,23 +281,30 @@ Then:
 
 ```text
 BrainBounce_yt/
-├── 1_Voice_Engine/            # Kokoro-82M offline TTS engine & models (gitignored)
+├── 1_Voice_Engine/            # Kokoro-82M offline TTS models (gitignored)
 ├── assets/                    # Pure-SVG vector logo, banner & watermark PNGs
 ├── docs/                      # PRD, SRS, Architecture, Design System, Runbook, Playbook
 ├── library/                   # Local ambient audio beds and static assets
 ├── motion_engine/             # Remotion motion graphics & batch automation
+│   ├── analytics.py           # YouTube Analytics API v2 puller & format scorer
+│   ├── assets_gen.py          # Flat PNG thumbnail & SRT subtitle generator
 │   ├── assets_svg.py          # Pure-SVG brand asset generator (logo/banner/watermark)
 │   ├── build_daily_batch.py   # Batch generator (quiz, physics, odd, who, both, all)
-│   ├── generate_quiz_physics.py # Combined dual-arena Short generator
-│   ├── schedule_7days.py      # 7-day 6/day (42-slot) queue builder, renderer & uploader
-│   ├── publish_registry.py    # Permanent duplicate-blocking publish registry
-│   ├── upload_youtube.py      # Resumable YouTube Data API v3 uploader
 │   ├── check_channel.py       # Read-only YouTube channel stats & upload inspector
+│   ├── config_loader.py       # Cross-platform config, Chrome, Node & font loader
+│   ├── generate_quiz_physics.py # Combined dual-arena Short generator
+│   ├── generate_ring_race.py  # 4-Ball Color Ring Race Short generator
+│   ├── handle_comments.py     # Automated comment handler (keywords + optional Ollama)
+│   ├── publish_registry.py    # Permanent duplicate-blocking publish registry
 │   ├── reference.py           # Curated viral reference library (10 benchmarks)
+│   ├── schedule_7days.py      # Analytics-weighted 7-day 42-slot queue & scheduler
+│   ├── upload_youtube.py      # Resumable YouTube Data API v3 uploader (--no-thumbnail)
 │   ├── package.json           # Remotion v4 React dependencies
 │   ├── src/                   # React compositions & starter JSON data
-│   └── out/                   # Rendered MP4s, thumbnails, .srt, logs (gitignored)
-├── secrets/                   # OAuth 2.0 client secrets & tokens (gitignored)
+│   └── out/                   # Rendered MP4s, thumbnails, .srt, reports (gitignored)
+├── secrets/                   # OAuth JSON, token & replied_comments (README tracked)
+├── config.json                # Fork-ready channel branding, tags, voice & quota target
+├── setup.py                   # One-command cross-platform setup + model downloader
 ├── LICENSE                    # MIT License
 ├── requirements.txt           # Python dependencies
 └── README.md                  # System documentation

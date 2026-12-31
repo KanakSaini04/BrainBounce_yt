@@ -1,5 +1,12 @@
 # Changelog — BrainBounce_yt
 
+## 2026-12-31 — v1.2.0 (Fork-and-Run, Analytics Loop, Ring Race & Comment Bot)
+- **Fork-and-Run Setup:** Added `config.json` (with gitignored `config.local.json` override), cross-platform `motion_engine/config_loader.py` (Chrome, Remotion, Node `PATH`, bold fonts), one-command `setup.py` (auto-downloads Kokoro-82M models), `Pillow>=10.0.0` in `requirements.txt`, and `secrets/README.md`. Removed dead legacy `1_Voice_Engine/voice_engine.py`.
+- **YouTube Analytics API Loop (`motion_engine/analytics.py`):** Pulls 28-day per-video retention, watch time, views, likes, comments, shares, and subs gained (`yt-analytics.readonly`), classifies formats cleanly (`physics` checked before `who`), dampens low-view (`< 100`) retention skew, and feeds `schedule_7days.py --init` with weighted `4 / 3 / 2 / 1` format priority.
+- **4-Ball Color Ring Race (`RingRaceShort`):** Added `motion_engine/src/RingRaceShort.tsx`, `ringRaceData.json`, and `motion_engine/generate_ring_race.py` (Blue, Yellow, Purple, Red racing through 5 spinning rings with live scoreboard, flat particles, and pentatonic chimes).
+- **Automated Comment Handler (`motion_engine/handle_comments.py`):** Fetches recent comment threads, deduplicates via `secrets/replied_comments.json`, applies 5 keyword rules + optional local Ollama AI hook (`OLLAMA_URL`, `OLLAMA_MODEL`), supports `--dry-run`, `--mode {keywords,ai,hybrid}`, `--max-videos`, and `--max-replies` (`youtube.force-ssl` scope).
+- **Uploader & Physics Tweaks:** Added `--no-thumbnail` flag to `upload_youtube.py` (saves API quota); upgraded `multiply` mode in `build_daily_batch.py` to spawn +1 ball on every bounce (cap `60`).
+
 ## 2026-12-28 — v1.0.0 (Initial Production Launch)
 - **Channel Created:** Launched `BrainBounce_yt` (`@BrainBounce_yt`) and renamed local folder + GitHub repo to `BrainBounce_yt`.
 - **Standalone Formats Built:**
